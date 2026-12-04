@@ -1,0 +1,14 @@
+name: temp-extremes
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - numpy
+  - pandas
+  - xarray
+  - netcdf4
+  - eccodes
+  - python-eccodes
+  - matplotlib-base
+  - cartopy
+  - pillow
+  - cdsapi
