@@ -1,61 +1,54 @@
 # Températures extrêmes en Antarctique
 
-Site statique qui montre, pour le dernier run ECMWF HRES (0 à 120 h, toutes les 6 h), les points
-de grille où la température prévue dépasse les 95e, 99e et 99,9e percentiles de la climatologie
-ERA5 1991–2020. Deux variables : T2m et T850. Chaque pixel est classé seul (pas de critère de forme
-ni de durée).
+Site statique publié sur GitHub Pages. Pour le dernier run ECMWF HRES (0 à 120 h, toutes les 6 h), il
+montre les points de grille où la température prévue dépasse les 95e, 99e et 99,9e percentiles de la
+climatologie ERA5 1991–2020, pour T2m et T850. Chaque pixel est classé seul.
+
+Tout tourne dans GitHub Actions : rien à installer en local.
 
 ## Fichiers
 
-- `era5_thresholds.py` : téléchargement ERA5 (CDS) et calcul des seuils, une seule fois.
+- `era5_thresholds.py` : téléchargement ERA5 (CDS) d'une année, puis calcul des percentiles.
 - `forecast_maps.py` : téléchargement HRES (open data, requêtes HTTP Range), classement des pixels,
   cartes, GIF et `site/data/manifest.json`.
 - `site/` : page HTML/CSS/JS (onglets Prévision et Méthode, FR/EN).
+- `.github/workflows/build-thresholds.yml` : calcul des seuils, lancé une seule fois à la main.
 - `.github/workflows/update-site.yml` : régénère et publie le site toutes les 6 h.
+
+## Mise en place
+
+1. Créer un dépôt **public** et y pousser ce dossier.
+2. Compte sur https://cds.climate.copernicus.eu, accepter la licence ERA5 (page *Download* du jeu
+   « ERA5 hourly data on single levels », section *Terms of use*), copier le *Personal Access Token*
+   de la page de profil.
+3. Dépôt → *Settings → Secrets and variables → Actions → New repository secret* :
+   nom `CDSAPI_KEY`, valeur = le token.
+4. Dépôt → *Settings → Pages → Source : GitHub Actions*.
+5. *Actions → Seuils ERA5 (une seule fois) → Run workflow*. Si des jobs échouent (file d'attente CDS) :
+   *Re-run failed jobs*. À la fin, la release `thresholds` contient `thresholds_t2m.nc` et
+   `thresholds_t850.nc`.
+6. *Actions → Cartes des températures extrêmes → Run workflow*. Le site est ensuite à
+   `https://<utilisateur>.github.io/<dépôt>/?lang=fr`.
 
 ## Seuils
 
 Pour chaque point (0,5°, 30–90°S), chaque heure UTC (00, 06, 12, 18) et chaque pentade (73),
 percentiles 50, 95, 99 et 99,9 de toutes les valeurs ERA5 dans une fenêtre de 31 jours centrée sur la
 pentade, soit 930 valeurs par seuil. Le 50e sert au fond de carte (écart à la médiane).
-Sortie : `data/thresholds_t2m.nc` et `data/thresholds_t850.nc` (int16, ~100–200 Mo chacun).
 
-Sur Euler (≈30 Go de fichiers ERA5 ; mettre `ERA5_DIR` sur `$SCRATCH` en haut du script) :
-
-```bash
-conda env create -f environment.yml
-conda activate temp-extremes
-module load eth_proxy
-sbatch --time=24:00:00 --mem-per-cpu=4G --wrap "python era5_thresholds.py download"
-sbatch --time=04:00:00 --mem-per-cpu=16G --wrap "python era5_thresholds.py compute"
-```
-
-Il faut un compte CDS, la licence ERA5 acceptée et la clé dans `~/.cdsapirc`. Le téléchargement
-reprend là où il s'est arrêté.
-
-## Aperçu local
-
-```bash
-python forecast_maps.py --max-step 24
-python -m http.server 8765 --directory site
-```
-
-## Publication sur GitHub Pages
-
-1. Dépôt public, *Settings → Pages → Source : GitHub Actions*.
-2. Seuils dans une release nommée `thresholds` (trop gros pour git) :
-
-   ```bash
-   gh release create thresholds data/thresholds_t2m.nc data/thresholds_t850.nc --title "Seuils ERA5 1991-2020"
-   ```
-
-3. *Actions → Cartes des températures extrêmes → Run workflow*.
-
-GitHub désactive les workflows planifiés après 60 jours sans activité sur le dépôt.
+Le workflow lance 60 jobs (2 variables × 30 ans, 4 à la fois). Chacun télécharge une année en GRIB,
+la convertit en NetCDF int16 et la garde comme artefact (7 jours). Deux jobs calculent ensuite les
+percentiles et publient les fichiers dans la release `thresholds`, d'où le workflow des cartes les lit.
 
 ## Sites
 
 Liste `SITES` en haut de `forecast_maps.py`. La frise utilise le point de grille le plus proche.
+
+## Entretien
+
+- GitHub désactive les workflows planifiés d'un dépôt public après 60 jours sans activité :
+  un commit ou *Enable workflow* les relance.
+- Changer une couleur, un site ou un texte : modifier, pousser, le site se met à jour au run suivant.
 
 ## Limites
 
