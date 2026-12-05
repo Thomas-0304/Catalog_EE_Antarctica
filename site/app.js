@@ -3,7 +3,7 @@ const I18N = {
     brand: "Extrêmes de température · Antarctique",
     eyebrow: "Outil de suivi · prévision ECMWF",
     title: "Températures extrêmes en Antarctique",
-    lead: "Où la température prévue dépasse-t-elle les 95e, 99e et 99,9e percentiles de la climatologie ERA5 1991–2020 ? Prévision déterministe ECMWF à 5 jours, mise à jour deux fois par jour.",
+    lead: "Où la température prévue dépasse-t-elle les {p} percentiles de la climatologie ERA5 1991–2020 ? Prévision déterministe ECMWF à 5 jours, mise à jour deux fois par jour.",
     tab_forecast: "Prévision", tab_method: "Méthode",
     download_image: "Télécharger l'image", download_gif: "Télécharger l'animation (GIF)",
     sites_label: "Stations", sites_title: "Extrêmes aux sites",
@@ -12,11 +12,11 @@ const I18N = {
     method_more: "Méthode détaillée →",
     run: "Run", generated: "généré le", valid: "valide",
     var_t2m: "T2m", var_t850: "T850 hPa",
-    layer_p95: "≥ 95e", layer_p99: "≥ 99e", layer_p999: "≥ 99,9e", layer_all: "Les trois",
+    layer_all: "Les trois",
     below: "850 hPa sous la surface",
     legend: [
       "Couleurs : écart de la température prévue à la médiane ERA5 1991–2020 du même point, de la même date (±15 j) et de la même heure UTC.",
-      "<span class='swatch' style='background:var(--c1)'></span> ≥ 95e percentile · <span class='swatch' style='background:var(--c2)'></span> ≥ 99e · <span class='swatch' style='background:var(--c3)'></span> ≥ 99,9e (même climatologie).",
+      "{swatches} (même climatologie).",
       "Traits noirs : isobares tous les 4 hPa. Tirets verts : isotherme 0 °C. Gris (T850) : niveau 850 hPa sous la surface.",
     ],
     footer: "Prévisions ECMWF open data (CC-BY-4.0) · réanalyse ERA5, Copernicus Climate Change Service. Inspiré du site « Rivières atmosphériques en Antarctique » de Niels Dutrievoz.",
@@ -26,7 +26,7 @@ const I18N = {
     brand: "Temperature extremes · Antarctica",
     eyebrow: "Monitoring tool · ECMWF forecast",
     title: "Temperature extremes in Antarctica",
-    lead: "Where does the forecast temperature exceed the 95th, 99th and 99.9th percentiles of the ERA5 1991–2020 climatology? ECMWF 5-day deterministic forecast, updated twice a day.",
+    lead: "Where does the forecast temperature exceed the {p} percentiles of the ERA5 1991–2020 climatology? ECMWF 5-day deterministic forecast, updated twice a day.",
     tab_forecast: "Forecast", tab_method: "Method",
     download_image: "Download image", download_gif: "Download animation (GIF)",
     sites_label: "Stations", sites_title: "Extremes at sites",
@@ -35,18 +35,18 @@ const I18N = {
     method_more: "Detailed method →",
     run: "Run", generated: "generated", valid: "valid",
     var_t2m: "T2m", var_t850: "T850 hPa",
-    layer_p95: "≥ 95th", layer_p99: "≥ 99th", layer_p999: "≥ 99.9th", layer_all: "All three",
+    layer_all: "All three",
     below: "850 hPa below ground",
     legend: [
       "Colours: departure of the forecast temperature from the ERA5 1991–2020 median at the same point, date (±15 d) and UTC hour.",
-      "<span class='swatch' style='background:var(--c1)'></span> ≥ 95th percentile · <span class='swatch' style='background:var(--c2)'></span> ≥ 99th · <span class='swatch' style='background:var(--c3)'></span> ≥ 99.9th (same climatology).",
+      "{swatches} (same climatology).",
       "Black lines: isobars every 4 hPa. Green dashes: 0 °C isotherm. Grey (T850): 850 hPa level below ground.",
     ],
     footer: "ECMWF open data forecasts (CC-BY-4.0) · ERA5 reanalysis, Copernicus Climate Change Service. Inspired by Niels Dutrievoz's “Atmospheric rivers in Antarctica” site.",
     noData: "No forecast published yet.",
   },
 };
-const SWATCH = { p95: "var(--c1)", p99: "var(--c2)", p999: "var(--c3)" };
+const SWATCH = { k1: "var(--c1)", k2: "var(--c2)", k3: "var(--c3)" };
 const DAYS = { fr: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 const $ = (id) => document.getElementById(id);
 const state = { lang: "fr", variable: "t2m", layer: "all", tab: "forecast", i: 0, timer: null };
@@ -56,7 +56,7 @@ function readUrl() {
   const q = new URLSearchParams(location.search);
   state.lang = q.get("lang") === "en" ? "en" : "fr";
   state.variable = q.get("var") === "t850" ? "t850" : "t2m";
-  state.layer = ["p95", "p99", "p999", "all"].includes(q.get("layer")) ? q.get("layer") : "all";
+  state.layer = ["k1", "k2", "k3", "all"].includes(q.get("layer")) ? q.get("layer") : "all";
   state.tab = location.hash === "#method" ? "method" : "forecast";
 }
 
@@ -65,7 +65,23 @@ function writeUrl() {
   history.replaceState(null, "", `?${q}${state.tab === "method" ? "#method" : "#forecast"}`);
 }
 
-function t(key) { return I18N[state.lang][key]; }
+function percentiles() { return (manifest && manifest.percentiles) || [95, 99, 99.9]; }
+
+function pct(p) { return state.lang === "fr" ? `${String(p).replace(".", ",")}e` : `${p}th`; }
+
+function pctList() {
+  const s = percentiles().map(pct);
+  return `${s.slice(0, -1).join(", ")} ${state.lang === "fr" ? "et" : "and"} ${s[s.length - 1]}`;
+}
+
+function swatches() {
+  return percentiles().map((p, i) => `<span class='swatch' style='background:var(--c${i + 1})'></span> ≥ ${pct(p)}`).join(" · ");
+}
+
+function t(key) {
+  const v = I18N[state.lang][key];
+  return typeof v === "string" ? v.replace("{p}", pctList()) : v;
+}
 
 function fmt(iso, weekday = true) {
   const d = new Date(iso);
@@ -81,7 +97,7 @@ function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === state.lang));
   document.querySelectorAll("[data-only]").forEach((el) => { el.hidden = el.dataset.only !== state.lang; });
-  $("legend").innerHTML = t("legend").map((l) => `<li>${l}</li>`).join("");
+  $("legend").innerHTML = t("legend").map((l) => `<li>${l.replace("{swatches}", swatches())}</li>`).join("");
 }
 
 function applyTab() {
@@ -94,7 +110,7 @@ function buildPickers() {
   $("var-picker").innerHTML = manifest.variables
     .map((v) => `<button data-var="${v}" aria-pressed="${v === state.variable}">${t("var_" + v)}</button>`).join("");
   $("layer-picker").innerHTML = manifest.layers
-    .map((l) => `<button data-layer="${l}" aria-pressed="${l === state.layer}">${SWATCH[l] ? `<span class="swatch" style="background:${SWATCH[l]}"></span>` : ""}${t("layer_" + l)}</button>`).join("");
+    .map((l) => `<button data-layer="${l}" aria-pressed="${l === state.layer}">${SWATCH[l] ? `<span class="swatch" style="background:${SWATCH[l]}"></span>` : ""}${l === "all" ? t("layer_all") : "≥ " + pct(percentiles()[manifest.layers.indexOf(l)])}</button>`).join("");
 }
 
 function frame() { return manifest.frames[state.i]; }
@@ -133,7 +149,7 @@ function updateSites() {
   manifest.sites.forEach((s, k) => {
     const r = frame().sites[s.name][state.variable];
     $(`now-${k}`).textContent = r ? `${r.t} °C` : "–";
-    $(`thr-${k}`).textContent = r ? `p95 ${r.thr[0]} · p99 ${r.thr[1]} · p99.9 ${r.thr[2]} °C` : t("below");
+    $(`thr-${k}`).textContent = r ? percentiles().map((p, i) => `p${p} ${r.thr[i]}`).join(" · ") + " °C" : t("below");
   });
   document.querySelectorAll(".cell").forEach((c) => c.classList.toggle("now", +c.dataset.i === state.i));
 }

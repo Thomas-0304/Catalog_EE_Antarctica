@@ -23,7 +23,8 @@ DPI = 150
 DOWNLOAD_WORKERS = 8
 RENDER_WORKERS = 4
 LANGS = ["fr", "en"]
-LAYERS = ["p95", "p99", "p999", "all"]
+LAYERS = ["k1", "k2", "k3", "all"]
+FIGSIZE = (8, 9.2)
 COLORS = {1: "#ffe14d", 2: "#ff8a00", 3: "#d400ff"}
 SITES = [
     {"name": "Dumont d'Urville", "lat": -66.66, "lon": 140.00},
@@ -37,8 +38,11 @@ TEXT = {
     "cbar": {"fr": "Écart à la médiane ERA5 1991–2020, même date (±15 j) et même heure UTC (K)",
              "en": "Departure from the ERA5 1991–2020 median, same date (±15 d) and UTC hour (K)"},
     "valid": {"fr": "valide", "en": "valid"},
-    "note": {"fr": "Isobares 4 hPa (masquées si p$_s$ < 800 hPa) · tirets : isotherme 0 °C · gris : 850 hPa sous la surface · ECMWF open data, CC-BY-4.0",
-             "en": "Isobars every 4 hPa (masked where p$_s$ < 800 hPa) · dashed: 0 °C isotherm · grey: 850 hPa below ground · ECMWF open data, CC-BY-4.0"},
+    "zero": {"fr": "Isotherme 0 °C", "en": "0 °C isotherm"},
+    "isobars": {"fr": "Isobares (tous les 4 hPa)", "en": "Isobars (every 4 hPa)"},
+    "below": {"fr": "850 hPa sous la surface", "en": "850 hPa below ground"},
+    "credit": {"fr": "Prévision ECMWF open data (CC-BY-4.0) · seuils ERA5 1991–2020 (Copernicus C3S) · isobares masquées si p$_s$ < 800 hPa",
+               "en": "ECMWF open data forecast (CC-BY-4.0) · ERA5 1991–2020 thresholds (Copernicus C3S) · isobars masked where p$_s$ < 800 hPa"},
 }
 DAYS = {"fr": ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."], "en": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
 MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -135,6 +139,16 @@ def load_thresholds(lat, lon):
     return out
 
 
+def threshold_percentiles(thresholds):
+    values = [[float(p) for p in ds.percentile.values] for ds in thresholds.values()]
+    assert all(v == values[0] for v in values) and values[0][0] == 50 and len(values[0]) == 4
+    return values[0][1:]
+
+
+def pct_label(p, lang):
+    return f"≥ {p:g}e percentile".replace(".", ",") if lang == "fr" else f"≥ {p:g}th percentile"
+
+
 def doy365(t):
     doy = t.timetuple().tm_yday
     leap = t.year % 4 == 0 and (t.year % 100 != 0 or t.year % 400 == 0)
@@ -175,7 +189,7 @@ def fmt_time(t, lang, weekday=True):
 def map_axes(fig):
     import cartopy.crs as ccrs
     import matplotlib.path as mpath
-    ax = fig.add_axes([0.02, 0.13, 0.96, 0.8], projection=ccrs.SouthPolarStereo())
+    ax = fig.add_axes([0.02, 0.19, 0.96, 0.75], projection=ccrs.SouthPolarStereo())
     ax.set_extent([-180, 180, -90, LAT_NORTH], ccrs.PlateCarree())
     theta = np.linspace(0, 2 * np.pi, 200)
     ax.set_boundary(mpath.Path(np.c_[np.sin(theta), np.cos(theta)] * 0.5 + 0.5), transform=ax.transAxes)
@@ -214,6 +228,19 @@ def draw_sites(ax, pc):
                 ha="left", va="center", path_effects=halo, transform=pc, zorder=11)
 
 
+def legend_handles(var, lang, percentiles):
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    from itertools import zip_longest
+    extremes = [Patch(facecolor=COLORS[k], edgecolor="#0f1e2e", label=pct_label(p, lang))
+                for k, p in zip((1, 2, 3), percentiles)]
+    others = [Line2D([], [], color="#1b5e20", lw=1.1, ls="--", label=TEXT["zero"][lang]),
+              Line2D([], [], color="#1f1f1f", lw=0.6, label=TEXT["isobars"][lang])]
+    if var == "t850":
+        others.append(Patch(facecolor="#cfd4d9", label=TEXT["below"][lang]))
+    return [h for pair in zip_longest(extremes, others) for h in pair if h is not None]
+
+
 def draw_base(job, var):
     import matplotlib
     matplotlib.use("Agg")
@@ -223,7 +250,7 @@ def draw_base(job, var):
     from cartopy.util import add_cyclic_point
     d = np.load(job["npz"])
     lat, lon, pc = d["lat"], d["lon"], ccrs.PlateCarree()
-    fig = plt.figure(figsize=(8, 8.6))
+    fig = plt.figure(figsize=FIGSIZE)
     ax = map_axes(fig)
     ax.add_feature(cfeature.OCEAN.with_scale("110m"), facecolor="#eef3f7", zorder=0)
     ax.add_feature(cfeature.LAND.with_scale("50m"), facecolor="#ffffff", zorder=0)
@@ -241,18 +268,21 @@ def draw_base(job, var):
     ax.clabel(cs, cs.levels[::2], fontsize=6, fmt="%d", inline_spacing=2)
     draw_sites(ax, pc)
     ax.gridlines(pc, linewidth=0.3, color="#888888", alpha=0.6, linestyle="--")
-    cax = fig.add_axes([0.15, 0.085, 0.7, 0.016])
+    cax = fig.add_axes([0.15, 0.15, 0.7, 0.014])
     cb = fig.colorbar(cf, cax=cax, orientation="horizontal", ticks=levels[::2])
     cb.ax.tick_params(labelsize=7)
-    title = fig.text(0.03, 0.965, "", fontsize=10.5, weight="bold")
-    sub = fig.text(0.03, 0.945, "", fontsize=8.5, color="#333333")
-    note = fig.text(0.03, 0.012, "", fontsize=6.3, color="#444444")
+    title = fig.text(0.03, 0.975, "", fontsize=10.5, weight="bold")
+    sub = fig.text(0.03, 0.957, "", fontsize=8.5, color="#333333")
+    credit = fig.text(0.5, 0.03, "", fontsize=6.3, color="#555555", ha="center")
     for lang in LANGS:
         title.set_text(TEXT[var][lang])
         sub.set_text(job["subtitle"][lang])
         cb.set_label(TEXT["cbar"][lang], fontsize=7.5)
-        note.set_text(TEXT["note"][lang])
+        credit.set_text(TEXT["credit"][lang])
+        leg = fig.legend(handles=legend_handles(var, lang, job["percentiles"]), loc="upper center",
+                         bbox_to_anchor=(0.5, 0.108), ncol=3, fontsize=7.5, frameon=False, handlelength=2.2)
         save_png(fig, job["base"][lang][var])
+        leg.remove()
     plt.close(fig)
 
 
@@ -267,7 +297,7 @@ def draw_layers(job, var):
     excess = d[f"{var}_excess"]
     halo = [pe.withStroke(linewidth=2.6, foreground="#0f1e2e")]
     for layer in LAYERS:
-        fig = plt.figure(figsize=(8, 8.6))
+        fig = plt.figure(figsize=FIGSIZE)
         fig.patch.set_alpha(0)
         ax = map_axes(fig)
         ax.patch.set_visible(False)
@@ -312,7 +342,7 @@ def prepare_dirs():
     return maps
 
 
-def process_steps(base, steps, lat, lon, thresholds, maps):
+def process_steps(base, steps, lat, lon, thresholds, percentiles, maps):
     frames, futures = [], []
     run = {lang: fmt_time(base, lang, weekday=False) for lang in LANGS}
     with ProcessPoolExecutor(RENDER_WORKERS) as pool:
@@ -326,7 +356,7 @@ def process_steps(base, steps, lat, lon, thresholds, maps):
                      **{v: fields[v] for v in THRESHOLD_FILES}, **{f"{v}_p50": thr[v][0] for v in THRESHOLD_FILES},
                      **{f"{v}_excess": fields[v][None] - thr[v][1:] for v in THRESHOLD_FILES})
             name = f"syn_{step:03d}.png"
-            job = {"npz": str(npz),
+            job = {"npz": str(npz), "percentiles": percentiles,
                    "base": {lang: {v: str(maps / lang / v / name) for v in THRESHOLD_FILES} for lang in LANGS},
                    "layers": {v: {layer: str(maps / "layers" / v / layer / name) for layer in LAYERS} for v in THRESHOLD_FILES},
                    "subtitle": {lang: f"ECMWF HRES · run {run[lang]} · +{step} h · {TEXT['valid'][lang]} {fmt_time(valid, lang)}"
@@ -350,11 +380,11 @@ def make_gifs(base, frames, maps):
     return gifs
 
 
-def write_manifest(base, frames, gifs):
+def write_manifest(base, frames, gifs, percentiles):
     manifest = {"run": base.strftime("%Y-%m-%dT%HZ"),
                 "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
                 "model": "ECMWF IFS HRES 0.25° (open data)", "period": "1991-2020",
-                "variables": list(THRESHOLD_FILES), "layers": LAYERS,
+                "variables": list(THRESHOLD_FILES), "layers": LAYERS, "percentiles": percentiles,
                 "sites": SITES, "frames": frames, "gif": gifs}
     (SITE_DIR / "data" / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
 
@@ -368,7 +398,8 @@ if __name__ == "__main__":
     steps = list(range(0, args.max_step + 1, STEP))
     lat, lon = grid()
     thresholds = load_thresholds(lat, lon)
+    percentiles = threshold_percentiles(thresholds)
     maps = prepare_dirs()
-    frames = process_steps(base, steps, lat, lon, thresholds, maps)
+    frames = process_steps(base, steps, lat, lon, thresholds, percentiles, maps)
     gifs = make_gifs(base, frames, maps)
-    write_manifest(base, frames, gifs)
+    write_manifest(base, frames, gifs, percentiles)

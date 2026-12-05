@@ -1,13 +1,30 @@
-name: Seuils ERA5 (une seule fois)
+name: Seuils ERA5
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [era5_thresholds.py]
 
 permissions:
   contents: write
 
+env:
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
+  releases:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Releases « era5 » et « thresholds »
+        run: |
+          gh release view era5 >/dev/null 2>&1 || gh release create era5 --prerelease --title "ERA5 1991-2020 (fichiers intermédiaires)" --notes "Années ERA5 converties (T2m et T850, 0.5°, 6-horaire), gardées pour recalculer les seuils sans repasser par le CDS. Source : Copernicus Climate Change Service."
+          gh release view thresholds >/dev/null 2>&1 || gh release create thresholds --title "Seuils ERA5 1991-2020" --notes "Percentiles de T2m et T850, ERA5 1991-2020, 0.5°, par pentade et heure UTC."
+
   era5:
+    needs: releases
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -16,29 +33,35 @@ jobs:
       matrix:
         var: [t2m, t850]
         year: [1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020]
+    env:
+      FILE: ${{ matrix.var }}_${{ matrix.year }}.nc
     steps:
       - uses: actions/checkout@v4
 
+      - name: Déjà dans la release « era5 » ?
+        id: cache
+        run: |
+          if gh release view era5 --json assets --jq '.assets[].name' | grep -qx "$FILE"; then echo "hit=true" >> "$GITHUB_OUTPUT"; fi
+
       - uses: mamba-org/setup-micromamba@v2
+        if: steps.cache.outputs.hit != 'true'
         with:
           environment-file: environment.yml
           cache-environment: true
 
       - name: Clé CDS
+        if: steps.cache.outputs.hit != 'true'
         run: |
           printf 'url: https://cds.climate.copernicus.eu/api\nkey: %s\n' "${{ secrets.CDSAPI_KEY }}" > ~/.cdsapirc
 
       - name: Téléchargement et conversion
+        if: steps.cache.outputs.hit != 'true'
         shell: bash -el {0}
         run: python -u era5_thresholds.py year --var ${{ matrix.var }} --year ${{ matrix.year }}
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: era5-${{ matrix.var }}-${{ matrix.year }}
-          path: data/era5/${{ matrix.var }}_${{ matrix.year }}.nc
-          retention-days: 7
-          compression-level: 0
-          overwrite: true
+      - name: Ajout à la release « era5 »
+        if: steps.cache.outputs.hit != 'true'
+        run: gh release upload era5 "data/era5/$FILE" --clobber
 
   thresholds:
     needs: era5
@@ -55,19 +78,12 @@ jobs:
           environment-file: environment.yml
           cache-environment: true
 
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: era5-${{ matrix.var }}-*
-          path: data/era5
-          merge-multiple: true
+      - name: ERA5 depuis la release « era5 »
+        run: gh release download era5 --dir data/era5 --pattern "${{ matrix.var }}_*.nc"
 
       - name: Percentiles
         shell: bash -el {0}
         run: python -u era5_thresholds.py compute --var ${{ matrix.var }}
 
       - name: Publication dans la release « thresholds »
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create thresholds --title "Seuils ERA5 1991-2020" --notes "Percentiles 50/95/99/99.9 de T2m et T850, ERA5 1991-2020, 0.5°, par pentade et heure UTC." || true
-          gh release upload thresholds data/thresholds_${{ matrix.var }}.nc --clobber
+        run: gh release upload thresholds data/thresholds_${{ matrix.var }}.nc --clobber
