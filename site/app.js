@@ -3,20 +3,21 @@ const I18N = {
     brand: "Extrêmes de température · Antarctique",
     eyebrow: "Outil de suivi · prévision ECMWF",
     title: "Températures extrêmes en Antarctique",
-    lead: "Où la température prévue dépasse-t-elle les {p} percentiles de la climatologie ERA5 1991–2020 ? Prévision déterministe ECMWF à 5 jours, mise à jour deux fois par jour.",
+    lead: "Où la température prévue dépasse-t-elle, pendant au moins 48 h, les {p} percentiles de la climatologie ERA5 1991–2020 ? Prévision déterministe ECMWF à 5 jours, mise à jour deux fois par jour.",
     tab_forecast: "Prévision", tab_method: "Méthode",
     download_image: "Télécharger l'image", download_gif: "Télécharger l'animation (GIF)",
     sites_label: "Stations", sites_title: "Extrêmes aux sites",
-    sites_help: "Une case par échéance (6 h), au point de grille le plus proche. Cliquer sur une case pour afficher la carte.",
+    sites_help: "Une case par échéance (6 h), au point de grille le plus proche, colorée selon le niveau tenu pendant au moins 48 h. Cliquer sur une case pour afficher la carte.",
     legend_label: "Légende", legend_title: "Lecture des cartes",
     method_more: "Méthode détaillée →",
     run: "Run", generated: "généré le", valid: "valide",
     var_t2m: "T2m", var_t850: "T850 hPa",
     layer_all: "Les trois",
     below: "850 hPa sous la surface",
+    inst: "dépassement instantané",
     legend: [
-      "Couleurs : écart de la température prévue à la médiane ERA5 1991–2020 du même point, de la même date (±15 j) et de la même heure UTC.",
-      "{swatches} (même climatologie).",
+      "Couleurs : écart de la température prévue à la médiane ERA5 1991–2020 du même point, de la même date (±2 j) et de la même heure UTC.",
+      "{swatches} : seuil dépassé pendant au moins 48 h (8 échéances consécutives), même climatologie.",
       "Traits noirs : isobares tous les 4 hPa. Tirets verts : isotherme 0 °C. Gris (T850) : niveau 850 hPa sous la surface.",
     ],
     footer: "Prévisions ECMWF open data (CC-BY-4.0) · réanalyse ERA5, Copernicus Climate Change Service. Inspiré du site « Rivières atmosphériques en Antarctique » de Niels Dutrievoz.",
@@ -26,20 +27,21 @@ const I18N = {
     brand: "Temperature extremes · Antarctica",
     eyebrow: "Monitoring tool · ECMWF forecast",
     title: "Temperature extremes in Antarctica",
-    lead: "Where does the forecast temperature exceed the {p} percentiles of the ERA5 1991–2020 climatology? ECMWF 5-day deterministic forecast, updated twice a day.",
+    lead: "Where does the forecast temperature exceed, for at least 48 h, the {p} percentiles of the ERA5 1991–2020 climatology? ECMWF 5-day deterministic forecast, updated twice a day.",
     tab_forecast: "Forecast", tab_method: "Method",
     download_image: "Download image", download_gif: "Download animation (GIF)",
     sites_label: "Stations", sites_title: "Extremes at sites",
-    sites_help: "One cell per lead time (6 h), at the nearest grid point. Click a cell to show its map.",
+    sites_help: "One cell per lead time (6 h), at the nearest grid point, coloured by the level held for at least 48 h. Click a cell to show its map.",
     legend_label: "Legend", legend_title: "Reading the maps",
     method_more: "Detailed method →",
     run: "Run", generated: "generated", valid: "valid",
     var_t2m: "T2m", var_t850: "T850 hPa",
     layer_all: "All three",
     below: "850 hPa below ground",
+    inst: "instantaneous exceedance",
     legend: [
-      "Colours: departure of the forecast temperature from the ERA5 1991–2020 median at the same point, date (±15 d) and UTC hour.",
-      "{swatches} (same climatology).",
+      "Colours: departure of the forecast temperature from the ERA5 1991–2020 median at the same point, date (±2 d) and UTC hour.",
+      "{swatches}: threshold exceeded for at least 48 h (8 consecutive lead times), same climatology.",
       "Black lines: isobars every 4 hPa. Green dashes: 0 °C isotherm. Grey (T850): 850 hPa level below ground.",
     ],
     footer: "ECMWF open data forecasts (CC-BY-4.0) · ERA5 reanalysis, Copernicus Climate Change Service. Inspired by Niels Dutrievoz's “Atmospheric rivers in Antarctica” site.",
@@ -139,7 +141,7 @@ function buildSites() {
         const r = f.sites[s.name][state.variable];
         const cls = r ? `k${r.cat}` : "na";
         const day = i > 0 && f.valid.slice(0, 10) !== manifest.frames[i - 1].valid.slice(0, 10) ? " day" : "";
-        const tip = r ? `${fmt(f.valid)} · ${r.t} °C` : `${fmt(f.valid)} · ${t("below")}`;
+        const tip = r ? `${fmt(f.valid)} · ${r.t} °C · ${t("inst")} ${r.inst ? "≥ " + pct(percentiles()[r.inst - 1]) : "–"}` : `${fmt(f.valid)} · ${t("below")}`;
         return `<button class="cell ${cls}${day}" data-i="${i}" title="${tip}"></button>`;
       }).join("")}</div>
       <div class="thr" id="thr-${k}"></div>

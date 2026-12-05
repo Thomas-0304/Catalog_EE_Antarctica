@@ -14,9 +14,13 @@ import xarray as xr
 SITE_DIR = Path("site")
 WORK_DIR = Path("data/forecast")
 THRESHOLD_FILES = {"t2m": Path("data/thresholds_t2m.nc"), "t850": Path("data/thresholds_t850.nc")}
+EXAMPLE_FILE = Path("data/example_t2m.nc")
+EXAMPLE = {"site": "Concordia", "var": "t2m", "step": 24}
 ROOT = "https://data.ecmwf.int/forecasts"
 MAX_STEP = 120
 STEP = 6
+MIN_HOURS = 48
+HALF_WINDOW = 2
 RES = 0.5
 LAT_NORTH = -30.0
 DPI = 150
@@ -35,8 +39,9 @@ SITES = [
 TEXT = {
     "t2m": {"fr": "Température à 2 m : anomalie et extrêmes", "en": "2 m temperature: anomaly and extremes"},
     "t850": {"fr": "Température à 850 hPa : anomalie et extrêmes", "en": "850 hPa temperature: anomaly and extremes"},
-    "cbar": {"fr": "Écart à la médiane ERA5 1991–2020, même date (±15 j) et même heure UTC (K)",
-             "en": "Departure from the ERA5 1991–2020 median, same date (±15 d) and UTC hour (K)"},
+    "cbar": {"fr": "Écart à la médiane ERA5 1991–2020, même date (±2 j) et même heure UTC (K)",
+             "en": "Departure from the ERA5 1991–2020 median, same date (±2 d) and UTC hour (K)"},
+    "duration": {"fr": f"pendant ≥ {MIN_HOURS} h", "en": f"for ≥ {MIN_HOURS} h"},
     "valid": {"fr": "valide", "en": "valid"},
     "zero": {"fr": "Isotherme 0 °C", "en": "0 °C isotherm"},
     "isobars": {"fr": "Isobares (tous les 4 hPa)", "en": "Isobars (every 4 hPa)"},
@@ -156,26 +161,37 @@ def doy365(t):
 
 
 def thresholds_at(ds, valid):
-    d = np.abs(ds.doy_centre.values - doy365(valid))
-    pentad = int(np.argmin(np.minimum(d, 365 - d)))
-    return ds.threshold.isel(pentad=pentad).sel(hour=valid.hour).values.astype(np.float32)
+    return ds.threshold.sel(doy=doy365(valid), hour=valid.hour).values.astype(np.float32)
 
 
-def classify(field, thr):
+def exceedance(frames, var):
     with np.errstate(invalid="ignore"):
-        return (field[None] >= thr[1:]).sum(axis=0).astype(np.uint8)
+        return np.stack([f["fields"][var][None] >= f["thr"][var][1:] for f in frames])
 
 
-def site_records(fields, thr, cat, lat, lon):
+def episodes(exceed, min_steps):
+    fwd, bwd = np.zeros(exceed.shape, np.int16), np.zeros(exceed.shape, np.int16)
+    for t in range(len(exceed)):
+        fwd[t] = np.where(exceed[t], (fwd[t - 1] if t else 0) + 1, 0)
+    for t in reversed(range(len(exceed))):
+        bwd[t] = np.where(exceed[t], (bwd[t + 1] if t < len(exceed) - 1 else 0) + 1, 0)
+    return exceed & (fwd + bwd - 1 >= min_steps)
+
+
+def site_index(site, lat, lon):
+    return np.abs(lat - site["lat"]).argmin(), np.abs(lon - np.mod(site["lon"], 360)).argmin()
+
+
+def site_records(frame, inst, cat, lat, lon):
     out = {}
     for s in SITES:
-        i, j = np.abs(lat - s["lat"]).argmin(), np.abs(lon - np.mod(s["lon"], 360)).argmin()
+        i, j = site_index(s, lat, lon)
         out[s["name"]] = {}
         for var in THRESHOLD_FILES:
-            t = fields[var][i, j]
+            t = frame["fields"][var][i, j]
             out[s["name"]][var] = None if np.isnan(t) else {
-                "t": round(float(t) - 273.15, 1), "cat": int(cat[var][i, j]),
-                "thr": [round(float(x) - 273.15, 1) for x in thr[var][1:, i, j]]}
+                "t": round(float(t) - 273.15, 1), "cat": int(cat[var][i, j]), "inst": int(inst[var][i, j]),
+                "thr": [round(float(x) - 273.15, 1) for x in frame["thr"][var][1:, i, j]]}
     return out
 
 
@@ -232,7 +248,7 @@ def legend_handles(var, lang, percentiles):
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     from itertools import zip_longest
-    extremes = [Patch(facecolor=COLORS[k], edgecolor="#0f1e2e", label=pct_label(p, lang))
+    extremes = [Patch(facecolor=COLORS[k], edgecolor="#0f1e2e", label=f"{pct_label(p, lang)} {TEXT['duration'][lang]}")
                 for k, p in zip((1, 2, 3), percentiles)]
     others = [Line2D([], [], color="#1b5e20", lw=1.1, ls="--", label=TEXT["zero"][lang]),
               Line2D([], [], color="#1f1f1f", lw=0.6, label=TEXT["isobars"][lang])]
@@ -294,7 +310,7 @@ def draw_layers(job, var):
     import cartopy.crs as ccrs
     d = np.load(job["npz"])
     lat, lon, pc = d["lat"], d["lon"], ccrs.PlateCarree()
-    excess = d[f"{var}_excess"]
+    excess = d[f"{var}_shown"]
     halo = [pe.withStroke(linewidth=2.6, foreground="#0f1e2e")]
     for layer in LAYERS:
         fig = plt.figure(figsize=FIGSIZE)
@@ -342,32 +358,66 @@ def prepare_dirs():
     return maps
 
 
-def process_steps(base, steps, lat, lon, thresholds, percentiles, maps):
-    frames, futures = [], []
+def fetch_all(base, steps, lat, lon, thresholds):
+    frames = []
+    for step in steps:
+        valid = base + dt.timedelta(hours=step)
+        fields = fetch_step(base, step, lat, lon)
+        frames.append({"step": step, "valid": valid, "fields": fields,
+                       "thr": {v: thresholds_at(thresholds[v], valid) for v in THRESHOLD_FILES}})
+        print(f"+{step:3d}h {valid:%d/%m %HZ}", flush=True)
+    return frames
+
+
+def render_all(base, frames, exceed, persist, percentiles, lat, lon, maps):
+    records, futures = [], []
     run = {lang: fmt_time(base, lang, weekday=False) for lang in LANGS}
     with ProcessPoolExecutor(RENDER_WORKERS) as pool:
-        for step in steps:
-            valid = base + dt.timedelta(hours=step)
-            fields = fetch_step(base, step, lat, lon)
-            thr = {v: thresholds_at(thresholds[v], valid) for v in THRESHOLD_FILES}
-            cat = {v: classify(fields[v], thr[v]) for v in THRESHOLD_FILES}
-            npz = WORK_DIR / f"frame_{step:03d}.npz"
+        for n, f in enumerate(frames):
+            fields, thr = f["fields"], f["thr"]
+            excess = {v: fields[v][None] - thr[v][1:] for v in THRESHOLD_FILES}
+            npz = WORK_DIR / f"frame_{f['step']:03d}.npz"
             np.savez(npz, lat=lat, lon=lon, msl=fields["msl"], sp=fields["sp"],
                      **{v: fields[v] for v in THRESHOLD_FILES}, **{f"{v}_p50": thr[v][0] for v in THRESHOLD_FILES},
-                     **{f"{v}_excess": fields[v][None] - thr[v][1:] for v in THRESHOLD_FILES})
-            name = f"syn_{step:03d}.png"
+                     **{f"{v}_shown": np.where(persist[v][n], excess[v], np.minimum(excess[v], -0.1)) for v in THRESHOLD_FILES})
+            name = f"syn_{f['step']:03d}.png"
             job = {"npz": str(npz), "percentiles": percentiles,
                    "base": {lang: {v: str(maps / lang / v / name) for v in THRESHOLD_FILES} for lang in LANGS},
                    "layers": {v: {layer: str(maps / "layers" / v / layer / name) for layer in LAYERS} for v in THRESHOLD_FILES},
-                   "subtitle": {lang: f"ECMWF HRES · run {run[lang]} · +{step} h · {TEXT['valid'][lang]} {fmt_time(valid, lang)}"
+                   "subtitle": {lang: f"ECMWF HRES · run {run[lang]} · +{f['step']} h · {TEXT['valid'][lang]} {fmt_time(f['valid'], lang)}"
                                 for lang in LANGS}}
             futures.append(pool.submit(render, job))
-            frames.append({"step": step, "valid": valid.strftime("%Y-%m-%dT%H:%MZ"), "file": name,
-                           "sites": site_records(fields, thr, cat, lat, lon)})
-            print(f"+{step:3d}h {valid:%d/%m %HZ}", flush=True)
-        for f in futures:
-            f.result()
-    return frames
+            inst = {v: exceed[v][n].sum(axis=0) for v in THRESHOLD_FILES}
+            cat = {v: persist[v][n].sum(axis=0) for v in THRESHOLD_FILES}
+            records.append({"step": f["step"], "valid": f["valid"].strftime("%Y-%m-%dT%H:%MZ"), "file": name,
+                            "sites": site_records(f, inst, cat, lat, lon)})
+        for fut in futures:
+            fut.result()
+    return records
+
+
+def example_record(frames, exceed, persist, lat, lon):
+    if not EXAMPLE_FILE.exists():
+        return None
+    var, site = EXAMPLE["var"], next(s for s in SITES if s["name"] == EXAMPLE["site"])
+    n = next((k for k, f in enumerate(frames) if f["step"] == EXAMPLE["step"]), None)
+    if n is None:
+        return None
+    f, (i, j) = frames[n], site_index(site, lat, lon)
+    series = xr.open_dataarray(EXAMPLE_FILE)
+    doy_all = series.time.dt.dayofyear.values - (series.time.dt.is_leap_year.values & (series.time.dt.dayofyear.values > 59))
+    day, hour = doy365(f["valid"]), f["valid"].hour
+    d = np.abs(doy_all - day)
+    values = np.sort(series.values[(series.time.dt.hour.values == hour) & (np.minimum(d, 365 - d) <= HALF_WINDOW)]) - 273.15
+    window = [(dt.date(2025, 1, 1) + dt.timedelta(days=int((day + k - 1) % 365))).strftime("%m-%d") for k in (-HALF_WINDOW, HALF_WINDOW)]
+    return {"site": site["name"], "var": var, "lat": float(lat[i]), "lon": float(lon[j]), "step": f["step"],
+            "valid": f["valid"].strftime("%Y-%m-%dT%H:%MZ"), "doy": int(day), "hour": hour, "window": window,
+            "half_window": HALF_WINDOW, "period": "1991-2020", "values": [round(float(x), 2) for x in values],
+            "thr": [round(float(x) - 273.15, 2) for x in f["thr"][var][:, i, j]],
+            "forecast": round(float(f["fields"][var][i, j]) - 273.15, 2),
+            "timeline": [{"step": g["step"], "t": round(float(g["fields"][var][i, j]) - 273.15, 1),
+                          "inst": int(exceed[var][k, :, i, j].sum()), "cat": int(persist[var][k, :, i, j].sum())}
+                         for k, g in enumerate(frames)]}
 
 
 def make_gifs(base, frames, maps):
@@ -380,12 +430,13 @@ def make_gifs(base, frames, maps):
     return gifs
 
 
-def write_manifest(base, frames, gifs, percentiles):
+def write_manifest(base, frames, gifs, percentiles, example):
     manifest = {"run": base.strftime("%Y-%m-%dT%HZ"),
                 "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
                 "model": "ECMWF IFS HRES 0.25° (open data)", "period": "1991-2020",
                 "variables": list(THRESHOLD_FILES), "layers": LAYERS, "percentiles": percentiles,
-                "sites": SITES, "frames": frames, "gif": gifs}
+                "min_hours": MIN_HOURS, "half_window": HALF_WINDOW,
+                "sites": SITES, "frames": frames, "gif": gifs, "example": example}
     (SITE_DIR / "data" / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
 
 
@@ -400,6 +451,10 @@ if __name__ == "__main__":
     thresholds = load_thresholds(lat, lon)
     percentiles = threshold_percentiles(thresholds)
     maps = prepare_dirs()
-    frames = process_steps(base, steps, lat, lon, thresholds, percentiles, maps)
-    gifs = make_gifs(base, frames, maps)
-    write_manifest(base, frames, gifs, percentiles)
+    frames = fetch_all(base, steps, lat, lon, thresholds)
+    exceed = {v: exceedance(frames, v) for v in THRESHOLD_FILES}
+    persist = {v: episodes(exceed[v], MIN_HOURS // STEP) for v in THRESHOLD_FILES}
+    records = render_all(base, frames, exceed, persist, percentiles, lat, lon, maps)
+    example = example_record(frames, exceed, persist, lat, lon)
+    gifs = make_gifs(base, records, maps)
+    write_manifest(base, records, gifs, percentiles, example)

@@ -40,7 +40,7 @@ jobs:
       - name: Seuils ERA5
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download thresholds --dir data --pattern "thresholds_*.nc" --clobber
+        run: gh release download thresholds --dir data --pattern "thresholds_*.nc" --pattern "example_*.nc" --clobber
 
       - name: Cartes
         shell: bash -el {0}

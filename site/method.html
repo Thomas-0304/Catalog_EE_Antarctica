@@ -29,49 +29,109 @@
   <main class="wrap" id="method">
     <article class="panel prose" data-only="fr">
       <h2>Comment les extrêmes sont détectés</h2>
-      <p>Chaque point de grille est classé indépendamment des autres : il n'y a ni critère de forme, ni critère de durée. Un pixel est « extrême » dès que la température prévue dépasse un seuil climatologique local.</p>
+      <p>Chaque point de grille est classé indépendamment des autres : il n'y a pas de critère de forme ni de surface. Un pixel est signalé quand la température prévue dépasse un seuil climatologique local pendant au moins 48 h.</p>
       <h3>1. Variables</h3>
       <p><b>T2m</b> : température à 2 m, la plus proche de ce que mesurent les stations, mais très sensible à l'inversion de surface sur le plateau. <b>T850</b> : température à 850 hPa, représentative des masses d'air et des advections chaudes. Elle n'est pas définie là où le niveau 850 hPa est sous la surface (pression de surface &lt; 850 hPa, en gris sur les cartes), c'est-à-dire sur une grande partie du continent.</p>
       <h3>2. Seuils climatologiques</h3>
-      <p>Les seuils sont les <b>98<sup>e</sup>, 99<sup>e</sup> et 99,9<sup>e</sup> percentiles</b> de la réanalyse ERA5 sur 1991–2020, calculés pour chaque point de grille (0,5°), pour chaque heure UTC (00, 06, 12, 18) et pour chaque période de 5 jours de l'année, à partir de toutes les valeurs comprises dans une fenêtre de 31 jours centrée sur cette période. Chaque seuil repose ainsi sur 930 valeurs (30 ans × 31 jours). Séparer les heures UTC retire le cycle diurne : un dépassement l'après-midi est comparé à des après-midis.</p>
-      <h3>3. Classement d'un pixel</h3>
-      <p>À chaque échéance, la température prévue est comparée aux trois seuils de la même date et de la même heure UTC. Le calque « ≥ 99<sup>e</sup> » montre par exemple tous les points où la prévision dépasse le 99<sup>e</sup> percentile local. Le fond de carte montre l'écart à la médiane (50<sup>e</sup> percentile) calculée de la même façon.</p>
-      <h3>4. Stations</h3>
-      <p>La frise des stations utilise le point de grille le plus proche de chaque station.</p>
+      <p>Pour chaque point de grille (0,5°), chaque heure UTC (00, 06, 12, 18) et chaque jour calendaire, on rassemble les valeurs ERA5 de ce jour ±2 jours sur les 30 années 1991–2020, soit 5 × 30 = <b>150 valeurs</b> (158 pour les jours voisins du 29 février, rattaché au 28). Ces valeurs sont triées et on y lit les <b>90<sup>e</sup>, 95<sup>e</sup> et 99<sup>e</sup> percentiles</b>, ainsi que la médiane (50<sup>e</sup>), qui sert au fond de carte. Le calcul utilise <code>numpy.percentile</code> (méthode « linear ») et ne suppose aucune forme de distribution. Séparer les heures UTC retire le cycle diurne : un dépassement l'après-midi est comparé à des après-midis.</p>
+      <h3>3. Critère de durée</h3>
+      <p>À chaque échéance, la température prévue est comparée aux seuils du même jour calendaire et de la même heure UTC. Un pixel n'est coloré au niveau d'un percentile que s'il appartient à une suite d'<b>au moins 8 échéances consécutives (48 h)</b> au-dessus de ce seuil, d'après la définition générique de l'OMM (au moins deux jours consécutifs). Le critère est évalué pour chaque pixel et chaque percentile séparément. Seule la fenêtre de prévision (0 à 120 h) est connue : un épisode commencé avant le run ou prolongé après +120 h n'est compté que sur sa partie visible. Le fond de carte montre l'écart à la médiane, calculée de la même façon.</p>
+      <h3>4. Positionnement par rapport aux standards</h3>
+      <p>Le guide de l'OMM sur les extrêmes (OMM-n° 1310) ne fixe pas de définition unique et recommande des seuils fondés sur la climatologie locale. Il distingue la vague de chaleur (<i>heatwave</i>), définie par rapport aux valeurs les plus élevées de l'année, de l'épisode anormalement chaud pour la période de l'année (<i>warm spell</i>), qui peut survenir en toute saison : ce site détecte des épisodes du second type. La méthode reprend le cadre des indices ETCCDI (TX90p, WSDI), avec quelques écarts :</p>
+      <table>
+        <tr><th></th><th>ETCCDI (TX90p, WSDI)</th><th>Ce site</th></tr>
+        <tr><td>Seuil</td><td>par jour calendaire</td><td>par jour calendaire et par heure UTC</td></tr>
+        <tr><td>Fenêtre</td><td>5 jours</td><td>5 jours</td></tr>
+        <tr><td>Période de base</td><td>30 ans (1961–1990 à l'origine)</td><td>1991–2020</td></tr>
+        <tr><td>Percentile</td><td>90<sup>e</sup></td><td>90<sup>e</sup>, plus 95<sup>e</sup> et 99<sup>e</sup></td></tr>
+        <tr><td>Variable</td><td>TX et TN journaliers</td><td>T2m et T850 instantanées toutes les 6 h</td></tr>
+        <tr><td>Durée</td><td>≥ 6 jours (WSDI)</td><td>≥ 48 h (définition générique de l'OMM)</td></tr>
+      </table>
+      <h3>5. Exemple en direct : un pixel de Concordia</h3>
+      <p>Le calcul complet pour un pixel, du dernier run : de la fenêtre ERA5 au résultat affiché sur la carte.</p>
+      <div id="example-fr" class="example"><p class="muted small">Exemple indisponible pour ce run.</p></div>
+      <h3>6. Stations</h3>
+      <p>La frise des stations utilise le point de grille le plus proche de chaque station. Une case est colorée selon le niveau tenu pendant au moins 48 h ; l'infobulle donne la température et le dépassement instantané.</p>
       <h3>Données</h3>
       <ul>
         <li><b>Prévisions</b> : modèle déterministe ECMWF IFS (HRES, 0,25°, open data), runs de 00 et 12 UTC, échéances de 0 à 120 h toutes les 6 h, échantillonnées sur la grille de 0,5° des seuils.</li>
-        <li><b>Seuils</b> : réanalyse ERA5 (Hersbach et al. 2020), 1991–2020, 6-horaire, 0,5°.</li>
+        <li><b>Seuils</b> : réanalyse ERA5 (Hersbach et al. 2020), 1991–2020, 6-horaire, 0,5°, fenêtre de ±2 jours.</li>
       </ul>
       <h3>Limites</h3>
       <ul>
         <li>Les seuils viennent d'ERA5 et la prévision de l'IFS opérationnel : leurs biais respectifs, notamment pour T2m sur le plateau, se répercutent sur la fréquence des dépassements.</li>
-        <li>Au 99,9<sup>e</sup> percentile, environ une valeur sur 930 dépasse le seuil : c'est un ordre de grandeur, pas une valeur précise.</li>
-        <li>Un pixel au-dessus du 98<sup>e</sup> percentile n'est pas rare : en climat, 5 % des pixels le sont à chaque instant.</li>
+        <li>Le 99<sup>e</sup> percentile repose sur les deux valeurs les plus chaudes des 150 : c'est un ordre de grandeur, pas une valeur précise.</li>
+        <li>Les seuils datent de 1991–2020 : avec le réchauffement, on s'attend aujourd'hui à plus de dépassements que les fréquences nominales (10 %, 5 % et 1 %).</li>
+        <li>Les épisodes à cheval sur le début ou la fin de la fenêtre de prévision peuvent ne pas atteindre 48 h dans la partie visible.</li>
+        <li>Une fenêtre glissante mélange un peu le cycle saisonnier dans les seuils ; ce biais reste faible avec 5 jours, mais devient important avec des fenêtres plus larges (Brunner et Voigt 2024).</li>
       </ul>
+      <h3>Références</h3>
+      <ol class="refs">
+        <li>Hersbach, H. et al. (2020). The ERA5 global reanalysis. <i>Q. J. R. Meteorol. Soc.</i>, 146(730), 1999–2049. <a href="https://doi.org/10.1002/qj.3803">doi:10.1002/qj.3803</a></li>
+        <li>ERA5 hourly data on single levels from 1940 to present. Copernicus Climate Change Service (C3S), Climate Data Store. <a href="https://doi.org/10.24381/cds.adbb2d47">doi:10.24381/cds.adbb2d47</a></li>
+        <li>ERA5 hourly data on pressure levels from 1940 to present. C3S, Climate Data Store. <a href="https://doi.org/10.24381/cds.bd0915c6">doi:10.24381/cds.bd0915c6</a></li>
+        <li>ECMWF Open Data (IFS). <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ecmwf.int</a> · <a href="https://doi.org/10.21957/open-data">doi:10.21957/open-data</a> · <a href="https://confluence.ecmwf.int/display/DAC/ECMWF+open+data%3A+real-time+forecasts+from+IFS+and+AIFS">documentation technique</a></li>
+        <li>Licences : <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY-4.0</a> · <a href="https://apps.ecmwf.int/datasets/licences/general/">conditions d'utilisation de l'ECMWF</a></li>
+        <li>OMM (2023). <i>Guidelines on the Definition and Characterization of Extreme Weather and Climate Events</i> (OMM-n° 1310). <a href="https://digitallibrary.un.org/record/4012890">digitallibrary.un.org</a></li>
+        <li>ETCCDI, liste des 27 indices. <a href="https://etccdi.pacificclimate.org/list_27_indices.shtml">etccdi.pacificclimate.org</a></li>
+        <li>Zhang, X. et al. (2011). Indices for monitoring changes in extremes based on daily temperature and precipitation data. <i>WIREs Clim. Change</i>, 2(6), 851–870. <a href="https://doi.org/10.1002/wcc.147">doi:10.1002/wcc.147</a> · <a href="https://econpapers.repec.org/RePEc:wly:wirecc:v:2:y:2011:i:6:p:851-870">RePEc</a></li>
+        <li>Brunner, L. et Voigt, A. (2024). Pitfalls in diagnosing temperature extremes. <i>Nat. Commun.</i>, 15, 2087. <a href="https://doi.org/10.1038/s41467-024-46349-x">doi:10.1038/s41467-024-46349-x</a></li>
+        <li>Documentation de <code>numpy.percentile</code> (méthode « linear »). <a href="https://numpy.org/doc/stable/reference/generated/numpy.percentile.html">numpy.org</a></li>
+        <li>Inspiration : N. Dutrievoz, <i>Antarctic AR detection</i>. <a href="https://nielsdutrievoz.github.io/antarctic-ar-detection/">site</a> · <a href="https://github.com/nielsdutrievoz/antarctic-ar-detection">code</a></li>
+      </ol>
     </article>
     <article class="panel prose" data-only="en">
       <h2>How extremes are detected</h2>
-      <p>Each grid point is classified independently: there is no shape or duration criterion. A pixel is "extreme" as soon as the forecast temperature exceeds a local climatological threshold.</p>
+      <p>Each grid point is classified independently: there is no shape or area criterion. A pixel is flagged when the forecast temperature exceeds a local climatological threshold for at least 48 h.</p>
       <h3>1. Variables</h3>
       <p><b>T2m</b>: 2 m temperature, closest to what stations measure, but very sensitive to the surface inversion on the plateau. <b>T850</b>: 850 hPa temperature, representative of air masses and warm advection. It is undefined where the 850 hPa level lies below the surface (surface pressure &lt; 850 hPa, grey on the maps), i.e. over much of the continent.</p>
       <h3>2. Climatological thresholds</h3>
-      <p>Thresholds are the <b>98th, 99th and 99.9th percentiles</b> of the ERA5 reanalysis over 1991–2020, computed for each grid point (0.5°), each UTC hour (00, 06, 12, 18) and each 5-day period of the year, from all values within a 31-day window centred on that period. Each threshold therefore rests on 930 values (30 years × 31 days). Separating UTC hours removes the diurnal cycle: an afternoon exceedance is compared with afternoons.</p>
-      <h3>3. Pixel classification</h3>
-      <p>At each lead time, the forecast temperature is compared with the three thresholds for the same date and UTC hour. The "≥ 99th" layer, for instance, shows every point where the forecast exceeds the local 99th percentile. The background shows the departure from the median (50th percentile) computed the same way.</p>
-      <h3>4. Stations</h3>
-      <p>The station timeline uses the grid point nearest to each station.</p>
+      <p>For each grid point (0.5°), each UTC hour (00, 06, 12, 18) and each calendar day, the ERA5 values of that day ±2 days over the 30 years 1991–2020 are gathered: 5 × 30 = <b>150 values</b> (158 for days next to 29 February, which is counted as 28 February). These values are sorted and the <b>90th, 95th and 99th percentiles</b> are read, together with the median (50th), used for the map background. The calculation uses <code>numpy.percentile</code> (“linear” method) and assumes no distribution shape. Separating UTC hours removes the diurnal cycle: an afternoon exceedance is compared with afternoons.</p>
+      <h3>3. Duration criterion</h3>
+      <p>At each lead time, the forecast temperature is compared with the thresholds for the same calendar day and UTC hour. A pixel is coloured at a percentile level only if it belongs to a run of <b>at least 8 consecutive lead times (48 h)</b> above that threshold, following the generic WMO definition (at least two consecutive days). The criterion is evaluated for each pixel and each percentile separately. Only the forecast window (0 to 120 h) is known: an episode that started before the run or continues after +120 h is counted only over its visible part. The background shows the departure from the median, computed the same way.</p>
+      <h3>4. Relation to standards</h3>
+      <p>The WMO guidelines on extremes (WMO-No. 1310) do not impose a single definition and recommend thresholds based on local climatology. They distinguish the heatwave, defined with respect to the highest values of the year, from the warm spell, a period abnormally warm for the time of year that can occur in any season: this site detects events of the second kind. The method follows the framework of the ETCCDI indices (TX90p, WSDI), with a few departures:</p>
+      <table>
+        <tr><th></th><th>ETCCDI (TX90p, WSDI)</th><th>This site</th></tr>
+        <tr><td>Threshold</td><td>per calendar day</td><td>per calendar day and UTC hour</td></tr>
+        <tr><td>Window</td><td>5 days</td><td>5 days</td></tr>
+        <tr><td>Base period</td><td>30 years (originally 1961–1990)</td><td>1991–2020</td></tr>
+        <tr><td>Percentile</td><td>90th</td><td>90th, plus 95th and 99th</td></tr>
+        <tr><td>Variable</td><td>daily TX and TN</td><td>instantaneous T2m and T850 every 6 h</td></tr>
+        <tr><td>Duration</td><td>≥ 6 days (WSDI)</td><td>≥ 48 h (generic WMO definition)</td></tr>
+      </table>
+      <h3>5. Live example: a Concordia grid point</h3>
+      <p>The full calculation for one grid point in the latest run, from the ERA5 window to the result shown on the map.</p>
+      <div id="example-en" class="example"><p class="muted small">Example unavailable for this run.</p></div>
+      <h3>6. Stations</h3>
+      <p>The station timeline uses the grid point nearest to each station. A cell is coloured by the level held for at least 48 h; the tooltip gives the temperature and the instantaneous exceedance.</p>
       <h3>Data</h3>
       <ul>
         <li><b>Forecasts</b>: ECMWF IFS deterministic model (HRES, 0.25°, open data), 00 and 12 UTC runs, lead times 0 to 120 h every 6 h, sampled on the 0.5° threshold grid.</li>
-        <li><b>Thresholds</b>: ERA5 reanalysis (Hersbach et al. 2020), 1991–2020, 6-hourly, 0.5°.</li>
+        <li><b>Thresholds</b>: ERA5 reanalysis (Hersbach et al. 2020), 1991–2020, 6-hourly, 0.5°, ±2-day window.</li>
       </ul>
       <h3>Limitations</h3>
       <ul>
         <li>Thresholds come from ERA5 and forecasts from the operational IFS: their respective biases, especially for T2m on the plateau, affect exceedance frequencies.</li>
-        <li>At the 99.9th percentile, about one value in 930 exceeds the threshold: it is an order of magnitude, not a precise value.</li>
-        <li>A pixel above the 98th percentile is not rare: climatologically, 5 % of pixels are at any time.</li>
+        <li>The 99th percentile rests on the two warmest of the 150 values: it is an order of magnitude, not a precise value.</li>
+        <li>Thresholds date from 1991–2020: with warming, more exceedances than the nominal frequencies (10 %, 5 % and 1 %) are expected today.</li>
+        <li>Episodes straddling the start or end of the forecast window may not reach 48 h within its visible part.</li>
+        <li>A running window mixes some of the seasonal cycle into the thresholds; this bias stays small with 5 days but becomes large with wider windows (Brunner and Voigt 2024).</li>
       </ul>
+      <h3>References</h3>
+      <ol class="refs">
+        <li>Hersbach, H. et al. (2020). The ERA5 global reanalysis. <i>Q. J. R. Meteorol. Soc.</i>, 146(730), 1999–2049. <a href="https://doi.org/10.1002/qj.3803">doi:10.1002/qj.3803</a></li>
+        <li>ERA5 hourly data on single levels from 1940 to present. Copernicus Climate Change Service (C3S), Climate Data Store. <a href="https://doi.org/10.24381/cds.adbb2d47">doi:10.24381/cds.adbb2d47</a></li>
+        <li>ERA5 hourly data on pressure levels from 1940 to present. C3S, Climate Data Store. <a href="https://doi.org/10.24381/cds.bd0915c6">doi:10.24381/cds.bd0915c6</a></li>
+        <li>ECMWF Open Data (IFS). <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ecmwf.int</a> · <a href="https://doi.org/10.21957/open-data">doi:10.21957/open-data</a> · <a href="https://confluence.ecmwf.int/display/DAC/ECMWF+open+data%3A+real-time+forecasts+from+IFS+and+AIFS">technical documentation</a></li>
+        <li>Licences: <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY-4.0</a> · <a href="https://apps.ecmwf.int/datasets/licences/general/">ECMWF terms of use</a></li>
+        <li>WMO (2023). <i>Guidelines on the Definition and Characterization of Extreme Weather and Climate Events</i> (WMO-No. 1310). <a href="https://digitallibrary.un.org/record/4012890">digitallibrary.un.org</a></li>
+        <li>ETCCDI, list of the 27 indices. <a href="https://etccdi.pacificclimate.org/list_27_indices.shtml">etccdi.pacificclimate.org</a></li>
+        <li>Zhang, X. et al. (2011). Indices for monitoring changes in extremes based on daily temperature and precipitation data. <i>WIREs Clim. Change</i>, 2(6), 851–870. <a href="https://doi.org/10.1002/wcc.147">doi:10.1002/wcc.147</a> · <a href="https://econpapers.repec.org/RePEc:wly:wirecc:v:2:y:2011:i:6:p:851-870">RePEc</a></li>
+        <li>Brunner, L. and Voigt, A. (2024). Pitfalls in diagnosing temperature extremes. <i>Nat. Commun.</i>, 15, 2087. <a href="https://doi.org/10.1038/s41467-024-46349-x">doi:10.1038/s41467-024-46349-x</a></li>
+        <li><code>numpy.percentile</code> documentation (“linear” method). <a href="https://numpy.org/doc/stable/reference/generated/numpy.percentile.html">numpy.org</a></li>
+        <li>Inspiration: N. Dutrievoz, <i>Antarctic AR detection</i>. <a href="https://nielsdutrievoz.github.io/antarctic-ar-detection/">site</a> · <a href="https://github.com/nielsdutrievoz/antarctic-ar-detection">code</a></li>
+      </ol>
     </article>
   </main>
 
@@ -125,6 +185,89 @@
     });
 
     apply();
+  })();
+  </script>
+  <script>
+  (function() {
+    const T = {
+      fr: {
+        months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+        pixel: "Point de grille", nearest: "le plus proche de", runOf: "run du", step: "échéance", valid: "valide le",
+        windowA: "Fenêtre ERA5", windowB: (day, d, a, b, h, n) => `jour calendaire ${day} (${d}) ± 2 jours, soit du ${a} au ${b}, à ${h} UTC, sur les 30 années 1991–2020 → <b>${n} valeurs</b>.`,
+        sorted: "Les valeurs triées (°C)", valuesT: "Les valeurs ERA5 et les seuils", tableT: "Les seuils du pixel", sep: " : ", timeT: "Le critère de 48 h", strip: "Chaque trait gris est une des valeurs ERA5 ; les traits colorés sont les seuils, le triangle noir la prévision IFS.",
+        head: ["Percentile", "Position dans le tri", "Valeurs ERA5 au-dessus", "Fréquence attendue", "Seuil (fichier)", "Recalculé ici", "Prévision au-dessus ?"],
+        median: "médiane, fond de carte", yes: "oui", no: "non",
+        fcst: "Prévision IFS", inst: "Dépassement instantané", none: "aucun",
+        lineInst: "Instantané", lineCat: "Retenu (≥ 48 h)", axis: (a, b) => `de +${a} h à +${b} h, une case par échéance de 6 h`,
+        result: "Résultat",
+        shown: (p, n) => `à cette échéance, le pixel est coloré au niveau ≥ ${p} pendant ≥ 48 h (épisode de ${n} échéances consécutives dans la fenêtre visible).`,
+        short: (p, n) => `le seuil ${p} est dépassé, mais seulement pendant ${n} échéance(s) consécutive(s) dans la fenêtre visible (moins de 8) : le pixel n'est pas coloré à ce niveau.`,
+        below: "la prévision reste sous le 90e percentile : le pixel n'est pas coloré.",
+        pct: (p) => `${String(p).replace(".", ",")}e`,
+      },
+      en: {
+        months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+        pixel: "Grid point", nearest: "nearest to", runOf: "run of", step: "lead time", valid: "valid",
+        windowA: "ERA5 window", windowB: (day, d, a, b, h, n) => `calendar day ${day} (${d}) ± 2 days, i.e. ${a} to ${b}, at ${h} UTC, over the 30 years 1991–2020 → <b>${n} values</b>.`,
+        sorted: "The sorted values (°C)", valuesT: "ERA5 values and thresholds", tableT: "The grid point's thresholds", sep: ": ", timeT: "The 48-hour criterion", strip: "Each grey tick is one ERA5 value; coloured lines are the thresholds, the black triangle the IFS forecast.",
+        head: ["Percentile", "Position in the sort", "ERA5 values above", "Expected frequency", "Threshold (file)", "Recomputed here", "Forecast above?"],
+        median: "median, map background", yes: "yes", no: "no",
+        fcst: "IFS forecast", inst: "Instantaneous exceedance", none: "none",
+        lineInst: "Instantaneous", lineCat: "Kept (≥ 48 h)", axis: (a, b) => `from +${a} h to +${b} h, one cell per 6-h lead time`,
+        result: "Result",
+        shown: (p, n) => `at this lead time, the grid point is coloured at level ≥ ${p} for ≥ 48 h (run of ${n} consecutive lead times in the visible window).`,
+        short: (p, n) => `the ${p} threshold is exceeded, but only for ${n} consecutive lead time(s) in the visible window (fewer than 8): the grid point is not coloured at this level.`,
+        below: "the forecast stays below the 90th percentile: the grid point is not coloured.",
+        pct: (p) => `${p}th`,
+      },
+    };
+    const COL = ["#444441", "var(--c1)", "var(--c2)", "var(--c3)"];
+    const num = (x, lang, d) => (lang === "fr" ? x.toFixed(d).replace(".", ",") : x.toFixed(d)).replace("-", "−");
+    const pctl = (v, q) => { const p = (v.length - 1) * q / 100, i = Math.floor(p), f = p - i; return i + 1 < v.length ? v[i] + f * (v[i + 1] - v[i]) : v[i]; };
+    const dayName = (doy, lang) => { const t = new Date(Date.UTC(2025, 0, doy)); return lang === "fr" ? `${t.getUTCDate()} ${T.fr.months[t.getUTCMonth()]}` : `${T.en.months[t.getUTCMonth()]} ${t.getUTCDate()}`; };
+    const mmdd = (s, lang) => { const [m, d] = s.split("-").map(Number); return dayName(Math.round((Date.UTC(2025, m - 1, d) - Date.UTC(2025, 0, 1)) / 864e5) + 1, lang); };
+    const stamp = (iso) => { const d = new Date(iso), p = (n) => String(n).padStart(2, "0"); return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())} UTC`; };
+
+    function strip(v, ex, lang) {
+      const lo = Math.min(v[0], ex.forecast) - 1, hi = Math.max(v[v.length - 1], ex.forecast) + 1, X0 = 20, X1 = 620, sx = (x) => X0 + (x - lo) / (hi - lo) * (X1 - X0);
+      let g = `<svg viewBox="0 0 640 104" width="100%" role="img" aria-label="${T[lang].strip}">`;
+      g += `<line x1="${X0}" y1="70" x2="${X1}" y2="70" stroke="#888" stroke-width="0.75"/>`;
+      v.forEach((x) => { g += `<line x1="${sx(x).toFixed(1)}" y1="54" x2="${sx(x).toFixed(1)}" y2="70" stroke="#9aa3ad" stroke-width="1"/>`; });
+      ex.thr.forEach((x, k) => { const y = [38, 30, 22, 14][k]; g += `<line x1="${sx(x).toFixed(1)}" y1="${y + 4}" x2="${sx(x).toFixed(1)}" y2="74" style="stroke:${COL[k]}" stroke-width="2"/><text x="${sx(x).toFixed(1)}" y="${y}" font-size="11" text-anchor="middle" fill="#333">${["p50", "p" + ex.p[0], "p" + ex.p[1], "p" + ex.p[2]][k]}</text>`; });
+      const fx = sx(ex.forecast).toFixed(1);
+      g += `<polygon points="${fx},76 ${fx - 6},88 ${+fx + 6},88" fill="#0f1e2e"/><text x="${fx}" y="101" font-size="11" text-anchor="middle" fill="#0f1e2e">IFS ${num(ex.forecast, lang, 1)} °C</text>`;
+      for (let t = Math.ceil(lo / 5) * 5; t <= hi; t += 5) g += `<text x="${sx(t).toFixed(1)}" y="84" font-size="10" text-anchor="middle" fill="#888">${num(t, lang, 0)}</text>`;
+      return g + "</svg>";
+    }
+
+    function cells(tl, key) {
+      return `<div class="strip">${tl.map((c) => `<span class="cell ${c[key] ? "k" + c[key] : ""}" title="+${c.step} h · ${c.t} °C"></span>`).join("")}</div>`;
+    }
+
+    function render(ex, man, lang) {
+      const L = T[lang], v = ex.values, P = [50].concat(ex.p), n = ex.timeline.findIndex((c) => c.step === ex.step), here = ex.timeline[n];
+      const run = (lvl) => { let a = n, b = n; while (a > 0 && ex.timeline[a - 1].inst >= lvl) a--; while (b < ex.timeline.length - 1 && ex.timeline[b + 1].inst >= lvl) b++; return b - a + 1; };
+      let h = `<p>${L.pixel} ${num(-ex.lat, lang, 1)}°S, ${num(ex.lon, lang, 1)}°E, ${L.nearest} ${ex.site} · T2m · ${L.runOf} ${stamp(man.run.replace(/T(\d\d)Z$/, "T$1:00Z"))}, ${L.step} +${ex.step} h, ${L.valid} ${stamp(ex.valid)}.</p>`;
+      h += `<ol><li><b>${L.windowA}</b>${L.sep}${L.windowB(ex.doy, dayName(ex.doy, lang), mmdd(ex.window[0], lang), mmdd(ex.window[1], lang), String(ex.hour).padStart(2, "0"), v.length)}</li>`;
+      h += `<li><b>${L.valuesT}</b>${strip(v, ex, lang)}<p class="muted small">${L.strip}</p><details><summary>${L.sorted}</summary><p class="small">${v.map((x) => num(x, lang, 2)).join(" · ")}</p></details></li>`;
+      h += `<li><b>${L.tableT}</b><table><tr>${L.head.map((x) => `<th>${x}</th>`).join("")}</tr>`;
+      P.forEach((q, k) => {
+        const pos = (v.length - 1) * q / 100, above = v.filter((x) => x > ex.thr[k]).length;
+        h += `<tr><td><span class="swatch" style="background:${COL[k]}"></span> p${num(q, lang, q % 1 ? 1 : 0)}${k ? "" : ` (${L.median})`}</td><td>${num(pos, lang, 1)}</td><td>${above}</td><td>${num(100 - q, lang, q % 1 ? 1 : 0)} %</td><td>${num(ex.thr[k], lang, 2)} °C</td><td>${num(pctl(v, q), lang, 2)} °C</td><td>${k ? (ex.forecast >= ex.thr[k] ? L.yes : L.no) : "–"}</td></tr>`;
+      });
+      h += `</table></li>`;
+      h += `<li><b>${L.fcst}</b>${L.sep}${num(ex.forecast, lang, 2)} °C · ${L.inst}${L.sep}${here.inst ? "≥ " + L.pct(ex.p[here.inst - 1]) : L.none}.</li>`;
+      h += `<li><b>${L.timeT}</b><p class="small">${L.lineInst}</p>${cells(ex.timeline, "inst")}<p class="small">${L.lineCat}</p>${cells(ex.timeline, "cat")}<p class="muted small">${L.axis(ex.timeline[0].step, ex.timeline[ex.timeline.length - 1].step)}</p></li>`;
+      const msg = here.cat ? L.shown(L.pct(ex.p[here.cat - 1]), run(here.cat)) : here.inst ? L.short(L.pct(ex.p[here.inst - 1]), run(here.inst)) : L.below;
+      h += `<li><b>${L.result}</b>${L.sep}${msg}</li></ol>`;
+      return h;
+    }
+
+    fetch(`data/manifest.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((man) => {
+      if (!man || !man.example) return;
+      const ex = Object.assign({}, man.example, { p: man.percentiles });
+      ["fr", "en"].forEach((lang) => { document.getElementById(`example-${lang}`).innerHTML = render(ex, man, lang); });
+    }).catch(() => {});
   })();
   </script>
 </body>

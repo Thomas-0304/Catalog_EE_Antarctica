@@ -3,8 +3,8 @@
 # Températures extrêmes en Antarctique
 
 Site statique publié sur GitHub Pages. Pour le dernier run ECMWF HRES (0 à 120 h, toutes les 6 h), il
-montre les points de grille où la température prévue dépasse les 99e, 99,5e et 100e percentiles de la
-climatologie ERA5 1991–2020, pour T2m et T850. Chaque pixel est classé seul.
+montre les points de grille où la température prévue dépasse les 90e, 95e et 99e percentiles de la
+climatologie ERA5 1991–2020 pendant au moins 48 h, pour T2m et T850. Chaque pixel est classé seul.
 
 Tout tourne dans GitHub Actions : rien à installer en local.
 
@@ -28,16 +28,24 @@ Tout tourne dans GitHub Actions : rien à installer en local.
    nom `CDSAPI_KEY`, valeur = le token.
 4. Dépôt → *Settings → Pages → Source : GitHub Actions*.
 5. *Actions → Seuils ERA5 → Run workflow*. Si des jobs échouent (file d'attente CDS) :
-   *Re-run failed jobs*. À la fin, la release `thresholds` contient `thresholds_t2m.nc` et
-   `thresholds_t850.nc`.
+   *Re-run failed jobs*. À la fin, la release `thresholds` contient `thresholds_t2m.nc`,
+   `thresholds_t850.nc` et les séries du pixel exemple `example_t2m.nc` et `example_t850.nc`.
 6. *Actions → Cartes des températures extrêmes → Run workflow*. Le site est ensuite à
    `https://<utilisateur>.github.io/<dépôt>/?lang=fr`.
 
 ## Seuils
 
-Pour chaque point (0,5°, 30–90°S), chaque heure UTC (00, 06, 12, 18) et chaque pentade (73),
-percentiles 50, 99, 99,5 et 100 de toutes les valeurs ERA5 dans une fenêtre de 31 jours centrée sur la
-pentade, soit 930 valeurs par seuil. Le 50e sert au fond de carte (écart à la médiane).
+Pour chaque point (0,5°, 30–90°S), chaque heure UTC (00, 06, 12, 18) et chaque jour calendaire (365),
+percentiles 50, 90, 95 et 99 des valeurs ERA5 de ce jour ±2 jours (`HALF_WINDOW`) sur 1991–2020,
+soit 150 valeurs par seuil (158 autour du 29 février, rattaché au 28). Le 50e sert au fond de carte
+(écart à la médiane). Le script garde aussi la série ERA5 complète du pixel de Concordia
+(`EXAMPLE`), qui alimente l'exemple en direct de la page Méthode.
+
+## Critère de durée
+
+Dans `forecast_maps.py`, un pixel n'est coloré au niveau d'un percentile que s'il dépasse ce seuil
+pendant au moins `MIN_HOURS` = 48 h, soit 8 échéances consécutives (définition générique de l'OMM).
+Le critère est appliqué pixel par pixel et percentile par percentile, dans la fenêtre 0–120 h.
 
 Le workflow lance 60 jobs (2 variables × 30 ans, 4 à la fois). Chacun télécharge une année en GRIB,
 la convertit en NetCDF int16 et la range dans la release `era5`. Une année déjà présente dans cette
@@ -51,8 +59,8 @@ lit. Quand le calcul réussit, le workflow des cartes se relance tout seul.
    premier, puis les 3 seuils.
 2. Pousser. Le workflow *Seuils ERA5* démarre seul, puis les cartes sont regénérées. Les étiquettes
    des cartes et de la page suivent les nouvelles valeurs.
-3. Mettre à jour à la main les textes qui citent les valeurs : onglet Méthode (`site/index.html`),
-   balise `description` de `index.html`, ce README.
+3. Mettre à jour à la main les textes qui citent les valeurs : `site/method.html`,
+   balise `description` de `site/index.html`, ce README.
 
 ## Sites
 
@@ -70,6 +78,7 @@ Liste `SITES` en haut de `forecast_maps.py`. La frise utilise le point de grille
   changent la fréquence des dépassements.
 - Prévision échantillonnée de 0,25° à 0,5° (points communs), ERA5 interpolé à 0,5° par le CDS.
 - T850 masquée là où p_s < 850 hPa.
-- Un percentile très élevé (100e) sur 930 valeurs est un ordre de grandeur.
+- Le 99e percentile sur 150 valeurs repose sur les deux valeurs les plus chaudes : c'est un ordre de grandeur.
+- Les épisodes à cheval sur les bords de la fenêtre de prévision sont comptés sur leur partie visible.
 
 Inspiré de https://github.com/nielsdutrievoz/antarctic-ar-detection (N. Dutrievoz).

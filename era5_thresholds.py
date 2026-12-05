@@ -9,11 +9,12 @@ ERA5_DIR = Path("data/era5")
 OUT_DIR = Path("data")
 YEARS = range(1991, 2021)
 HOURS = [0, 6, 12, 18]
-PERCENTILES = [50, 99, 99.5, 100]
-HALF_WINDOW = 15
+PERCENTILES = [50, 90, 95, 99]
+HALF_WINDOW = 2
 RES = 0.5
 LAT_NORTH = -30.0
 LAT_CHUNK = 11
+EXAMPLE = {"name": "Concordia", "lat": -75.10, "lon": 123.35}
 VARIABLES = {
     "t2m": ("reanalysis-era5-single-levels", {"variable": ["2m_temperature"]}),
     "t850": ("reanalysis-era5-pressure-levels", {"variable": ["temperature"], "pressure_level": ["850"]}),
@@ -26,8 +27,8 @@ def grid():
     return lat, lon
 
 
-def pentad_centres():
-    return np.arange(3, 366, 5)
+def calendar_days():
+    return np.arange(1, 366)
 
 
 def doy365(time):
@@ -94,7 +95,7 @@ def band_percentiles(files, lat_band, lon):
     da = read_band(files, lat_band)
     hours = pd.DatetimeIndex(da.time.values).hour
     doy = doy365(da.time.values)
-    centres = pentad_centres()
+    centres = calendar_days()
     out = np.full((len(PERCENTILES), len(centres), len(HOURS), len(lat_band), len(lon)), np.nan, np.float32)
     for j, h in enumerate(HOURS):
         values = da.values[hours == h]
@@ -110,14 +111,24 @@ def compute(var):
     lat, lon = grid()
     bands = [lat[i:i + LAT_CHUNK] for i in range(0, len(lat), LAT_CHUNK)]
     data = np.concatenate([band_percentiles(files, b, lon) for b in bands], axis=3)
-    ds = xr.Dataset({"threshold": (("percentile", "pentad", "hour", "lat", "lon"), data)},
-                    coords={"percentile": PERCENTILES, "pentad": np.arange(len(pentad_centres())),
-                            "doy_centre": ("pentad", pentad_centres()), "hour": HOURS, "lat": lat, "lon": lon})
+    ds = xr.Dataset({"threshold": (("percentile", "doy", "hour", "lat", "lon"), data)},
+                    coords={"percentile": PERCENTILES, "doy": calendar_days(), "hour": HOURS, "lat": lat, "lon": lon})
     ds.threshold.attrs.update(units="K", period=f"{YEARS[0]}-{YEARS[-1]}", window_days=2 * HALF_WINDOW + 1)
     out = OUT_DIR / f"thresholds_{var}.nc"
     enc = {"threshold": dict(dtype="int16", scale_factor=0.01, add_offset=250.0, _FillValue=-32768,
                              zlib=True, complevel=4, chunksizes=(len(PERCENTILES), 1, 1, len(lat), len(lon)))}
     ds.to_netcdf(out, encoding=enc)
+    return out
+
+
+def example_series(var):
+    lat, lon = grid()
+    i, j = np.abs(lat - EXAMPLE["lat"]).argmin(), np.abs(lon - np.mod(EXAMPLE["lon"], 360)).argmin()
+    files = [ERA5_DIR / f"{var}_{y}.nc" for y in YEARS]
+    da = read_band(files, lat[i:i + 1]).isel(lat=0).sel(lon=lon[j])
+    da.attrs.update(site=EXAMPLE["name"], units="K")
+    out = OUT_DIR / f"example_{var}.nc"
+    da.to_netcdf(out, encoding={da.name: dict(dtype="int16", scale_factor=0.01, add_offset=250.0, _FillValue=-32768)})
     return out
 
 
@@ -131,3 +142,4 @@ if __name__ == "__main__":
         print(grib_to_netcdf(args.var, args.year, download(args.var, args.year)))
     if args.step == "compute":
         print(compute(args.var))
+        print(example_series(args.var))
