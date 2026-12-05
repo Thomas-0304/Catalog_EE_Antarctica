@@ -3,7 +3,7 @@
 # Températures extrêmes en Antarctique
 
 Site statique publié sur GitHub Pages. Pour le dernier run ECMWF HRES (0 à 120 h, toutes les 6 h), il
-montre les points de grille où la température prévue dépasse les 95e, 99e et 99,9e percentiles de la
+montre les points de grille où la température prévue dépasse les 99e, 99,5e et 100e percentiles de la
 climatologie ERA5 1991–2020, pour T2m et T850. Chaque pixel est classé seul.
 
 Tout tourne dans GitHub Actions : rien à installer en local.
@@ -36,7 +36,7 @@ Tout tourne dans GitHub Actions : rien à installer en local.
 ## Seuils
 
 Pour chaque point (0,5°, 30–90°S), chaque heure UTC (00, 06, 12, 18) et chaque pentade (73),
-percentiles 50, 95, 99 et 99,9 de toutes les valeurs ERA5 dans une fenêtre de 31 jours centrée sur la
+percentiles 50, 99, 99,5 et 100 de toutes les valeurs ERA5 dans une fenêtre de 31 jours centrée sur la
 pentade, soit 930 valeurs par seuil. Le 50e sert au fond de carte (écart à la médiane).
 
 Le workflow lance 60 jobs (2 variables × 30 ans, 4 à la fois). Chacun télécharge une année en GRIB,
@@ -70,6 +70,6 @@ Liste `SITES` en haut de `forecast_maps.py`. La frise utilise le point de grille
   changent la fréquence des dépassements.
 - Prévision échantillonnée de 0,25° à 0,5° (points communs), ERA5 interpolé à 0,5° par le CDS.
 - T850 masquée là où p_s < 850 hPa.
-- Un percentile très élevé (99,9e) sur 930 valeurs est un ordre de grandeur.
+- Un percentile très élevé (100e) sur 930 valeurs est un ordre de grandeur.
 
 Inspiré de https://github.com/nielsdutrievoz/antarctic-ar-detection (N. Dutrievoz).
