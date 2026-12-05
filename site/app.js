@@ -49,7 +49,7 @@ const I18N = {
 const SWATCH = { k1: "var(--c1)", k2: "var(--c2)", k3: "var(--c3)" };
 const DAYS = { fr: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 const $ = (id) => document.getElementById(id);
-const state = { lang: "fr", variable: "t2m", layer: "all", tab: "forecast", i: 0, timer: null };
+const state = { lang: "fr", variable: "t2m", layer: "all", i: 0, timer: null };
 let manifest = null;
 
 function readUrl() {
@@ -57,12 +57,15 @@ function readUrl() {
   state.lang = q.get("lang") === "en" ? "en" : "fr";
   state.variable = q.get("var") === "t850" ? "t850" : "t2m";
   state.layer = ["k1", "k2", "k3", "all"].includes(q.get("layer")) ? q.get("layer") : "all";
-  state.tab = location.hash === "#method" ? "method" : "forecast";
 }
 
 function writeUrl() {
   const q = new URLSearchParams({ lang: state.lang, var: state.variable, layer: state.layer });
-  history.replaceState(null, "", `?${q}${state.tab === "method" ? "#method" : "#forecast"}`);
+  history.replaceState(null, "", `?${q}`);
+  const ml = $("method-link");
+  if (ml) ml.href = `method.html?lang=${state.lang}`;
+  const mdl = $("method-detail-link");
+  if (mdl) mdl.href = `method.html?lang=${state.lang}`;
 }
 
 function percentiles() { return (manifest && manifest.percentiles) || [95, 99, 99.9]; }
@@ -101,9 +104,7 @@ function applyLang() {
 }
 
 function applyTab() {
-  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
-  $("forecast").hidden = state.tab !== "forecast";
-  $("method").hidden = state.tab !== "method";
+  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === "forecast"));
 }
 
 function buildPickers() {
@@ -195,11 +196,9 @@ async function downloadImage() {
 
 function bindEvents() {
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("button, a[href='#method']");
+    const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.lang) { state.lang = b.dataset.lang; renderAll(); }
-    else if (b.dataset.tab) { state.tab = b.dataset.tab; renderAll(); }
-    else if (b.getAttribute("href") === "#method") { e.preventDefault(); state.tab = "method"; renderAll(); scrollTo(0, 0); }
     else if (b.dataset.var) { state.variable = b.dataset.var; renderAll(); preload(); }
     else if (b.dataset.layer) { state.layer = b.dataset.layer; renderAll(); preload(); }
     else if (b.dataset.i) { show(+b.dataset.i); }
@@ -210,7 +209,7 @@ function bindEvents() {
   $("slider").oninput = (e) => show(+e.target.value);
   $("dl-image").onclick = downloadImage;
   document.addEventListener("keydown", (e) => {
-    if (!manifest || state.tab !== "forecast" || e.target.tagName === "INPUT") return;
+    if (!manifest || e.target.tagName === "INPUT") return;
     if (e.key === "ArrowLeft") show(state.i - 1);
     if (e.key === "ArrowRight") show(state.i + 1);
   });

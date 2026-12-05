@@ -21,8 +21,8 @@
     <h1 data-i18n="title">Températures extrêmes en Antarctique</h1>
     <p class="lead" data-i18n="lead"></p>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="forecast" data-i18n="tab_forecast">Prévision</button>
-      <button role="tab" data-tab="method" data-i18n="tab_method">Méthode</button>
+      <button role="tab" data-tab="forecast" aria-selected="true" data-i18n="tab_forecast">Prévision</button>
+      <a role="tab" id="method-link" href="method.html" data-i18n="tab_method">Méthode</a>
     </nav>
   </section>
 
@@ -61,7 +61,7 @@
         <p class="eyebrow" data-i18n="legend_label">Légende</p>
         <h2 data-i18n="legend_title">Lecture des cartes</h2>
         <ul class="small legend" id="legend"></ul>
-        <p class="small"><a href="#method" data-i18n="method_more">Méthode détaillée →</a></p>
+        <p class="small"><a id="method-detail-link" href="method.html" data-i18n="method_more">Méthode détaillée →</a></p>
       </section>
       <section class="panel" data-only="fr">
         <p class="eyebrow">Contact</p>
@@ -78,54 +78,6 @@
     </aside>
   </main>
 
-  <main class="wrap" id="method" hidden>
-    <article class="panel prose" data-only="fr">
-      <h2>Comment les extrêmes sont détectés</h2>
-      <p>Chaque point de grille est classé indépendamment des autres : il n'y a ni critère de forme, ni critère de durée. Un pixel est « extrême » dès que la température prévue dépasse un seuil climatologique local.</p>
-      <h3>1. Variables</h3>
-      <p><b>T2m</b> : température à 2 m, la plus proche de ce que mesurent les stations, mais très sensible à l'inversion de surface sur le plateau. <b>T850</b> : température à 850 hPa, représentative des masses d'air et des advections chaudes. Elle n'est pas définie là où le niveau 850 hPa est sous la surface (pression de surface &lt; 850 hPa, en gris sur les cartes), c'est-à-dire sur une grande partie du continent.</p>
-      <h3>2. Seuils climatologiques</h3>
-      <p>Les seuils sont les <b>98<sup>e</sup>, 99<sup>e</sup> et 99,9<sup>e</sup> percentiles</b> de la réanalyse ERA5 sur 1991–2020, calculés pour chaque point de grille (0,5°), pour chaque heure UTC (00, 06, 12, 18) et pour chaque période de 5 jours de l'année, à partir de toutes les valeurs comprises dans une fenêtre de 31 jours centrée sur cette période. Chaque seuil repose ainsi sur 930 valeurs (30 ans × 31 jours). Séparer les heures UTC retire le cycle diurne : un dépassement l'après-midi est comparé à des après-midis.</p>
-      <h3>3. Classement d'un pixel</h3>
-      <p>À chaque échéance, la température prévue est comparée aux trois seuils de la même date et de la même heure UTC. Le calque « ≥ 99<sup>e</sup> » montre par exemple tous les points où la prévision dépasse le 99<sup>e</sup> percentile local. Le fond de carte montre l'écart à la médiane (50<sup>e</sup> percentile) calculée de la même façon.</p>
-      <h3>4. Stations</h3>
-      <p>La frise des stations utilise le point de grille le plus proche de chaque station.</p>
-      <h3>Données</h3>
-      <ul>
-        <li><b>Prévisions</b> : modèle déterministe ECMWF IFS (HRES, 0,25°, open data), runs de 00 et 12 UTC, échéances de 0 à 120 h toutes les 6 h, échantillonnées sur la grille de 0,5° des seuils.</li>
-        <li><b>Seuils</b> : réanalyse ERA5 (Hersbach et al. 2020), 1991–2020, 6-horaire, 0,5°.</li>
-      </ul>
-      <h3>Limites</h3>
-      <ul>
-        <li>Les seuils viennent d'ERA5 et la prévision de l'IFS opérationnel : leurs biais respectifs, notamment pour T2m sur le plateau, se répercutent sur la fréquence des dépassements.</li>
-        <li>Au 99,9<sup>e</sup> percentile, environ une valeur sur 930 dépasse le seuil : c'est un ordre de grandeur, pas une valeur précise.</li>
-        <li>Un pixel au-dessus du 98<sup>e</sup> percentile n'est pas rare : en climat, 5 % des pixels le sont à chaque instant.</li>
-      </ul>
-    </article>
-    <article class="panel prose" data-only="en">
-      <h2>How extremes are detected</h2>
-      <p>Each grid point is classified independently: there is no shape or duration criterion. A pixel is “extreme” as soon as the forecast temperature exceeds a local climatological threshold.</p>
-      <h3>1. Variables</h3>
-      <p><b>T2m</b>: 2 m temperature, closest to what stations measure, but very sensitive to the surface inversion on the plateau. <b>T850</b>: 850 hPa temperature, representative of air masses and warm advection. It is undefined where the 850 hPa level lies below the surface (surface pressure &lt; 850 hPa, grey on the maps), i.e. over much of the continent.</p>
-      <h3>2. Climatological thresholds</h3>
-      <p>Thresholds are the <b>98th, 99th and 99.9th percentiles</b> of the ERA5 reanalysis over 1991–2020, computed for each grid point (0.5°), each UTC hour (00, 06, 12, 18) and each 5-day period of the year, from all values within a 31-day window centred on that period. Each threshold therefore rests on 930 values (30 years × 31 days). Separating UTC hours removes the diurnal cycle: an afternoon exceedance is compared with afternoons.</p>
-      <h3>3. Pixel classification</h3>
-      <p>At each lead time, the forecast temperature is compared with the three thresholds for the same date and UTC hour. The “≥ 99th” layer, for instance, shows every point where the forecast exceeds the local 99th percentile. The background shows the departure from the median (50th percentile) computed the same way.</p>
-      <h3>4. Stations</h3>
-      <p>The station timeline uses the grid point nearest to each station.</p>
-      <h3>Data</h3>
-      <ul>
-        <li><b>Forecasts</b>: ECMWF IFS deterministic model (HRES, 0.25°, open data), 00 and 12 UTC runs, lead times 0 to 120 h every 6 h, sampled on the 0.5° threshold grid.</li>
-        <li><b>Thresholds</b>: ERA5 reanalysis (Hersbach et al. 2020), 1991–2020, 6-hourly, 0.5°.</li>
-      </ul>
-      <h3>Limitations</h3>
-      <ul>
-        <li>Thresholds come from ERA5 and forecasts from the operational IFS: their respective biases, especially for T2m on the plateau, affect exceedance frequencies.</li>
-        <li>At the 99.9th percentile, about one value in 930 exceeds the threshold: it is an order of magnitude, not a precise value.</li>
-        <li>A pixel above the 98th percentile is not rare: climatologically, 5 % of pixels are at any time.</li>
-      </ul>
-    </article>
-  </main>
 
   <footer class="wrap muted small" data-i18n="footer"></footer>
   <script src="app.js"></script>
