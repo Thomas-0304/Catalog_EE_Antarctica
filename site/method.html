@@ -33,7 +33,7 @@
       <h3>1. Variables</h3>
       <p><b>T2m</b> : température à 2 m, la plus proche de ce que mesurent les stations, mais très sensible à l'inversion de surface sur le plateau. <b>T850</b> : température à 850 hPa, représentative des masses d'air et des advections chaudes. Elle n'est pas définie là où le niveau 850 hPa est sous la surface (pression de surface &lt; 850 hPa, en gris sur les cartes), c'est-à-dire sur une grande partie du continent.</p>
       <h3>2. Seuils climatologiques</h3>
-      <p>Pour chaque point de grille (0,5°), chaque heure UTC (00, 06, 12, 18) et chaque jour calendaire, on rassemble les valeurs ERA5 de ce jour ±2 jours sur les 30 années 1991–2020, soit 5 × 30 = <b>150 valeurs</b> (158 pour les jours voisins du 29 février, rattaché au 28). Ces valeurs sont triées et on y lit les <b>90<sup>e</sup>, 95<sup>e</sup> et 99<sup>e</sup> percentiles</b>, ainsi que la médiane (50<sup>e</sup>), qui sert au fond de carte. Le calcul utilise <code>numpy.percentile</code> (méthode « linear ») et ne suppose aucune forme de distribution. Séparer les heures UTC retire le cycle diurne : un dépassement l'après-midi est comparé à des après-midis.</p>
+      <p>Pour chaque point de grille (0,5°), chaque heure UTC (00, 06, 12, 18) et chaque jour calendaire, on rassemble les valeurs ERA5 de ce jour ±2 jours sur les 30 années 1991–2020, soit 5 × 30 = <b>150 valeurs</b> (158 pour les jours voisins du 29 février, rattaché au 28). Ces valeurs sont triées et on y lit les <b>99<sup>e</sup>, 99.5<sup>e</sup> et 100<sup>e</sup> percentiles</b>, ainsi que la médiane (50<sup>e</sup>), qui sert au fond de carte. Le calcul utilise <code>numpy.percentile</code> (méthode « linear ») et ne suppose aucune forme de distribution. Séparer les heures UTC retire le cycle diurne : un dépassement l'après-midi est comparé à des après-midis.</p>
       <h3>3. Critère de durée</h3>
       <p>À chaque échéance, la température prévue est comparée aux seuils du même jour calendaire et de la même heure UTC. Un pixel n'est coloré au niveau d'un percentile que s'il appartient à une suite d'<b>au moins 8 échéances consécutives (48 h)</b> au-dessus de ce seuil, d'après la définition générique de l'OMM (au moins deux jours consécutifs). Le critère est évalué pour chaque pixel et chaque percentile séparément. Seule la fenêtre de prévision (0 à 120 h) est connue : un épisode commencé avant le run ou prolongé après +120 h n'est compté que sur sa partie visible. Le fond de carte montre l'écart à la médiane, calculée de la même façon.</p>
       <h3>4. Positionnement par rapport aux standards</h3>
@@ -43,7 +43,7 @@
         <tr><td>Seuil</td><td>par jour calendaire</td><td>par jour calendaire et par heure UTC</td></tr>
         <tr><td>Fenêtre</td><td>5 jours</td><td>5 jours</td></tr>
         <tr><td>Période de base</td><td>30 ans (1961–1990 à l'origine)</td><td>1991–2020</td></tr>
-        <tr><td>Percentile</td><td>90<sup>e</sup></td><td>90<sup>e</sup>, plus 95<sup>e</sup> et 99<sup>e</sup></td></tr>
+        <tr><td>Percentile</td><td>99<sup>e</sup></td><td>99<sup>e</sup>, plus 99.5<sup>e</sup> et 100<sup>e</sup></td></tr>
         <tr><td>Variable</td><td>TX et TN journaliers</td><td>T2m et T850 instantanées toutes les 6 h</td></tr>
         <tr><td>Durée</td><td>≥ 6 jours (WSDI)</td><td>≥ 48 h (définition générique de l'OMM)</td></tr>
       </table>
@@ -60,7 +60,7 @@
       <h3>Limites</h3>
       <ul>
         <li>Les seuils viennent d'ERA5 et la prévision de l'IFS opérationnel : leurs biais respectifs, notamment pour T2m sur le plateau, se répercutent sur la fréquence des dépassements.</li>
-        <li>Le 99<sup>e</sup> percentile repose sur les deux valeurs les plus chaudes des 150 : c'est un ordre de grandeur, pas une valeur précise.</li>
+        <li>Le 100<sup>e</sup> percentile repose sur les deux valeurs les plus chaudes des 150 : c'est un ordre de grandeur, pas une valeur précise.</li>
         <li>Les seuils datent de 1991–2020 : avec le réchauffement, on s'attend aujourd'hui à plus de dépassements que les fréquences nominales (10 %, 5 % et 1 %).</li>
         <li>Les épisodes à cheval sur le début ou la fin de la fenêtre de prévision peuvent ne pas atteindre 48 h dans la partie visible.</li>
         <li>Une fenêtre glissante mélange un peu le cycle saisonnier dans les seuils ; ce biais reste faible avec 5 jours, mais devient important avec des fenêtres plus larges (Brunner et Voigt 2024).</li>
