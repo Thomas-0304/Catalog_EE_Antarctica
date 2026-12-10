@@ -204,7 +204,7 @@
         result: "Résultat",
         shown: (p, n) => `à cette échéance, le pixel est coloré au niveau ≥ ${p} pendant ≥ 48 h (épisode de ${n} échéances consécutives dans la fenêtre visible).`,
         short: (p, n) => `le seuil ${p} est dépassé, mais seulement pendant ${n} échéance(s) consécutive(s) dans la fenêtre visible (moins de 8) : le pixel n'est pas coloré à ce niveau.`,
-        below: "la prévision reste sous le 90e percentile : le pixel n'est pas coloré.",
+        below: (p) => `la prévision reste sous le ${p} percentile : le pixel n'est pas coloré.`,
         pct: (p) => `${String(p).replace(".", ",")}e`,
       },
       en: {
@@ -219,7 +219,7 @@
         result: "Result",
         shown: (p, n) => `at this lead time, the grid point is coloured at level ≥ ${p} for ≥ 48 h (run of ${n} consecutive lead times in the visible window).`,
         short: (p, n) => `the ${p} threshold is exceeded, but only for ${n} consecutive lead time(s) in the visible window (fewer than 8): the grid point is not coloured at this level.`,
-        below: "the forecast stays below the 90th percentile: the grid point is not coloured.",
+        below: (p) => `the forecast stays below the ${p} percentile: the grid point is not coloured.`,
         pct: (p) => `${p}th`,
       },
     };
@@ -260,7 +260,7 @@
       h += `</table></li>`;
       h += `<li><b>${L.fcst}</b>${L.sep}${num(ex.forecast, lang, 2)} °C · ${L.inst}${L.sep}${here.inst ? "≥ " + L.pct(ex.p[here.inst - 1]) : L.none}.</li>`;
       h += `<li><b>${L.timeT}</b><p class="small">${L.lineInst}</p>${cells(ex.timeline, "inst")}<p class="small">${L.lineCat}</p>${cells(ex.timeline, "cat")}<p class="muted small">${L.axis(ex.timeline[0].step, ex.timeline[ex.timeline.length - 1].step)}</p></li>`;
-      const msg = here.cat ? L.shown(L.pct(ex.p[here.cat - 1]), run(here.cat)) : here.inst ? L.short(L.pct(ex.p[here.inst - 1]), run(here.inst)) : L.below;
+      const msg = here.cat ? L.shown(L.pct(ex.p[here.cat - 1]), run(here.cat)) : here.inst ? L.short(L.pct(ex.p[here.inst - 1]), run(here.inst)) : L.below(L.pct(ex.p[0]));
       h += `<li><b>${L.result}</b>${L.sep}${msg}</li></ol>`;
       return h;
     }

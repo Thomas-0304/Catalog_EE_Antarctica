@@ -35,6 +35,8 @@ SITES = [
     {"name": "Concordia", "lat": -75.10, "lon": 123.35},
     {"name": "Neumayer III", "lat": -70.67, "lon": -8.27},
     {"name": "Vernadsky", "lat": -65.25, "lon": -64.26},
+    {"name": "King Sejong", "lat": -62.22, "lon": -58.79, "side": "left"},
+    {"name": "Esperanza", "lat": -63.40, "lon": -57.00},
 ]
 TEXT = {
     "t2m": {"fr": "Température à 2 m : anomalie et extrêmes", "en": "2 m temperature: anomaly and extremes"},
@@ -240,8 +242,9 @@ def draw_sites(ax, pc):
     halo = [pe.withStroke(linewidth=3, foreground="white")]
     for s in SITES:
         ax.plot(s["lon"], s["lat"], "o", ms=6.5, mfc="white", mec="#0f1e2e", mew=1.6, transform=pc, zorder=10)
-        ax.text(s["lon"], s["lat"], "  " + s["name"], fontsize=9, fontweight="bold", color="#0f1e2e",
-                ha="left", va="center", path_effects=halo, transform=pc, zorder=11)
+        left = s.get("side") == "left"
+        ax.text(s["lon"], s["lat"], s["name"] + "  " if left else "  " + s["name"], fontsize=9, fontweight="bold",
+                color="#0f1e2e", ha="right" if left else "left", va="center", path_effects=halo, transform=pc, zorder=11)
 
 
 def legend_handles(var, lang, percentiles):
