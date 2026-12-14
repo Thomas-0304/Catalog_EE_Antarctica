@@ -87,7 +87,7 @@
       <h3>1. Variables</h3>
       <p><b>T2m</b>: 2 m temperature, closest to what stations measure, but very sensitive to the surface inversion on the plateau. <b>T850</b>: 850 hPa temperature, representative of air masses and warm advection. It is undefined where the 850 hPa level lies below the surface (surface pressure &lt; 850 hPa, grey on the maps), i.e. over much of the continent.</p>
       <h3>2. Climatological thresholds</h3>
-      <p>For each grid point (0.5°), each UTC hour (00, 06, 12, 18) and each calendar day, the ERA5 values of that day ±2 days over the 30 years 1991–2020 are gathered: 5 × 30 = <b>150 values</b> (158 for days next to 29 February, which is counted as 28 February). These values are sorted and the <b>90th, 95th and 99th percentiles</b> are read, together with the median (50th), used for the map background. The calculation uses <code>numpy.percentile</code> (“linear” method) and assumes no distribution shape. Separating UTC hours removes the diurnal cycle: an afternoon exceedance is compared with afternoons.</p>
+      <p>For each grid point (0.5°), each UTC hour (00, 06, 12, 18) and each calendar day, the ERA5 values of that day ±2 days over the 30 years 1991–2020 are gathered: 5 × 30 = <b>150 values</b> (158 for days next to 29 February, which is counted as 28 February). These values are sorted and the <b>99th, 99.5th and 100th percentiles</b> are read, together with the median (50th), used for the map background. The calculation uses <code>numpy.percentile</code> (“linear” method) and assumes no distribution shape. Separating UTC hours removes the diurnal cycle: an afternoon exceedance is compared with afternoons.</p>
       <h3>3. Duration criterion</h3>
       <p>At each lead time, the forecast temperature is compared with the thresholds for the same calendar day and UTC hour. A pixel is coloured at a percentile level only if it belongs to a run of <b>at least 8 consecutive lead times (48 h)</b> above that threshold, following the generic WMO definition (at least two consecutive days). The criterion is evaluated for each pixel and each percentile separately. Only the forecast window (0 to 120 h) is known: an episode that started before the run or continues after +120 h is counted only over its visible part. The background shows the departure from the median, computed the same way.</p>
       <h3>4. Relation to standards</h3>
@@ -97,7 +97,7 @@
         <tr><td>Threshold</td><td>per calendar day</td><td>per calendar day and UTC hour</td></tr>
         <tr><td>Window</td><td>5 days</td><td>5 days</td></tr>
         <tr><td>Base period</td><td>30 years (originally 1961–1990)</td><td>1991–2020</td></tr>
-        <tr><td>Percentile</td><td>90th</td><td>90th, plus 95th and 99th</td></tr>
+        <tr><td>Percentile</td><td>90th</td><td>99th, 99.5th and 100th</td></tr>
         <tr><td>Variable</td><td>daily TX and TN</td><td>instantaneous T2m and T850 every 6 h</td></tr>
         <tr><td>Duration</td><td>≥ 6 days (WSDI)</td><td>≥ 48 h (generic WMO definition)</td></tr>
       </table>
