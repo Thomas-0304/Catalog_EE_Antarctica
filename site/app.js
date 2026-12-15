@@ -4,7 +4,7 @@ const I18N = {
     eyebrow: "Outil de suivi · prévision ECMWF",
     title: "Températures extrêmes en Antarctique",
     lead: "Où la température prévue dépasse-t-elle, pendant au moins 48 h, les {p} percentiles de la climatologie ERA5 1991–2020 ? Prévision déterministe ECMWF à 5 jours, mise à jour deux fois par jour.",
-    tab_forecast: "Prévision", tab_method: "Méthode",
+    tab_forecast: "Prévision", tab_archive: "Archive", tab_method: "Méthode",
     download_image: "Télécharger l'image", download_gif: "Télécharger l'animation (GIF)",
     sites_label: "Stations", sites_title: "Extrêmes aux sites",
     sites_help: "Une case par échéance (6 h), au point de grille le plus proche, colorée selon le niveau tenu pendant au moins 48 h. Cliquer sur une case pour afficher la carte.",
@@ -28,7 +28,7 @@ const I18N = {
     eyebrow: "Monitoring tool · ECMWF forecast",
     title: "Temperature extremes in Antarctica",
     lead: "Where does the forecast temperature exceed, for at least 48 h, the {p} percentiles of the ERA5 1991–2020 climatology? ECMWF 5-day deterministic forecast, updated twice a day.",
-    tab_forecast: "Forecast", tab_method: "Method",
+    tab_forecast: "Forecast", tab_archive: "Archive", tab_method: "Method",
     download_image: "Download image", download_gif: "Download animation (GIF)",
     sites_label: "Stations", sites_title: "Extremes at sites",
     sites_help: "One cell per lead time (6 h), at the nearest grid point, coloured by the level held for at least 48 h. Click a cell to show its map.",
@@ -64,6 +64,8 @@ function readUrl() {
 function writeUrl() {
   const q = new URLSearchParams({ lang: state.lang, var: state.variable, layer: state.layer });
   history.replaceState(null, "", `?${q}`);
+  const al = $("archive-link");
+  if (al) al.href = `archive.html?lang=${state.lang}`;
   const ml = $("method-link");
   if (ml) ml.href = `method.html?lang=${state.lang}`;
   const mdl = $("method-detail-link");

@@ -22,6 +22,7 @@
     <p class="lead" id="lead"></p>
     <nav class="tabs" role="tablist">
       <a href="index.html" role="tab" id="tab-forecast">Prévision</a>
+      <a href="archive.html" role="tab" id="tab-archive">Archive</a>
       <a href="method.html" role="tab" aria-selected="true" id="tab-method">Méthode</a>
     </nav>
   </section>
@@ -52,6 +53,15 @@
       <div id="example-fr" class="example"><p class="muted small">Exemple indisponible pour ce run.</p></div>
       <h3>6. Stations</h3>
       <p>La frise des stations utilise le point de grille le plus proche de chaque station. Une case est colorée selon le niveau tenu pendant au moins 48 h ; l'infobulle donne la température et le dépassement instantané.</p>
+      <h3>7. Archive (réanalyse ERA5)</h3>
+      <p>L'onglet Archive applique la même méthode à la réanalyse ERA5 au lieu de la prévision, depuis le 1<sup>er</sup> octobre 2026 : mêmes seuils, mêmes pas de 6 h, même critère de 48 h. Seule T2m est utilisée.</p>
+      <ul>
+        <li><b>Données</b> : ERA5 (T2m, pression au niveau de la mer, pression de surface), ajoutée chaque jour avec environ 5 jours de retard. Les jours récents viennent de la version provisoire ERA5T ; chaque mois est retéléchargé une fois, 3 mois après sa fin, quand la version définitive l'a remplacée (<a href="https://confluence.ecmwf.int/display/CKB/ERA5%3A+data+documentation">documentation ERA5</a>). Le téléchargement commence le 29 septembre pour que le critère de 48 h soit bien évalué dès le 1<sup>er</sup> octobre.</li>
+        <li><b>Zone</b> : seuls les pixels au sud de 60°S, océan compris, sont pris en compte. Au nord, rien n'est coloré.</li>
+        <li><b>Événements</b> : les pixels en épisode d'au moins 48 h au-dessus du seuil le plus bas (actuellement le 99<sup>e</sup> percentile) qui se touchent, par un côté ou un coin et de part et d'autre de 180°, et se suivent d'un pas de 6 h à l'autre forment un seul événement. Chaque pixel reste classé indépendamment : ce regroupement sert seulement à lister les épisodes. Il n'y a pas de taille minimale.</li>
+        <li><b>Description</b> : pour chaque événement, le premier et le dernier pas où l'un de ses pixels est en épisode, la durée (nombre de pas × 6 h), le niveau le plus haut tenu pendant 48 h par au moins un de ses pixels, l'excès maximal au-dessus du seuil le plus bas et sa position, la surface au pic et les stations touchées (point de grille le plus proche). Un événement qui atteint le dernier jour disponible est marqué « en cours » et peut encore changer.</li>
+        <li><b>Révisions</b> : le passage d'ERA5T à la version définitive peut modifier légèrement les dates ou l'étendue d'un événement.</li>
+      </ul>
       <h3>Données</h3>
       <ul>
         <li><b>Prévisions</b> : modèle déterministe ECMWF IFS (HRES, 0,25°, open data), runs de 00 et 12 UTC, échéances de 0 à 120 h toutes les 6 h, échantillonnées sur la grille de 0,5° des seuils.</li>
@@ -106,6 +116,15 @@
       <div id="example-en" class="example"><p class="muted small">Example unavailable for this run.</p></div>
       <h3>6. Stations</h3>
       <p>The station timeline uses the grid point nearest to each station. A cell is coloured by the level held for at least 48 h; the tooltip gives the temperature and the instantaneous exceedance.</p>
+      <h3>7. Archive (ERA5 reanalysis)</h3>
+      <p>The Archive tab applies the same method to the ERA5 reanalysis instead of the forecast, since 1 October 2026: same thresholds, same 6-h steps, same 48-h criterion. Only T2m is used.</p>
+      <ul>
+        <li><b>Data</b>: ERA5 (T2m, mean sea-level pressure, surface pressure), added every day about 5 days behind real time. Recent days come from the preliminary ERA5T; each month is downloaded again once, 3 months after it ends, when the final version has replaced it (<a href="https://confluence.ecmwf.int/display/CKB/ERA5%3A+data+documentation">ERA5 documentation</a>). Downloads start on 29 September so that the 48-h criterion is evaluated correctly from 1 October.</li>
+        <li><b>Domain</b>: only grid points south of 60°S, ocean included, are considered. Nothing is coloured further north.</li>
+        <li><b>Events</b>: grid points in an episode of at least 48 h above the lowest threshold (currently the 99th percentile) that touch each other, by a side or a corner and across 180°, and follow each other from one 6-h step to the next form a single event. Each grid point is still classified independently: the grouping only serves to list the episodes. There is no minimum size.</li>
+        <li><b>Description</b>: for each event, the first and last steps when one of its grid points is in an episode, the duration (number of steps × 6 h), the highest level held for 48 h by at least one of its grid points, the largest excess above the lowest threshold and its location, the area at peak and the stations reached (nearest grid point). An event that reaches the last available day is marked “ongoing” and may still change.</li>
+        <li><b>Revisions</b>: replacing ERA5T with the final version may slightly change the dates or extent of an event.</li>
+      </ul>
       <h3>Data</h3>
       <ul>
         <li><b>Forecasts</b>: ECMWF IFS deterministic model (HRES, 0.25°, open data), 00 and 12 UTC runs, lead times 0 to 120 h every 6 h, sampled on the 0.5° threshold grid.</li>
@@ -147,6 +166,7 @@
         title: "Températures extrêmes en Antarctique",
         lead: "",
         tab_forecast: "Prévision",
+        tab_archive: "Archive",
         tab_method: "Méthode",
         footer: "Prévisions ECMWF open data (CC-BY-4.0) · réanalyse ERA5, Copernicus Climate Change Service. Inspiré du site « Rivières atmosphériques en Antarctique » de Niels Dutrievoz.",
       },
@@ -156,6 +176,7 @@
         title: "Temperature extremes in Antarctica",
         lead: "",
         tab_forecast: "Forecast",
+        tab_archive: "Archive",
         tab_method: "Method",
         footer: "ECMWF open data forecasts (CC-BY-4.0) · ERA5 reanalysis, Copernicus Climate Change Service. Inspired by Niels Dutrievoz's \"Atmospheric rivers in Antarctica\" site.",
       },
@@ -171,12 +192,14 @@
       document.getElementById("eyebrow").textContent = t.eyebrow;
       document.getElementById("title").textContent = t.title;
       document.getElementById("tab-forecast").textContent = t.tab_forecast;
+      document.getElementById("tab-archive").textContent = t.tab_archive;
       document.getElementById("tab-method").textContent = t.tab_method;
       document.getElementById("footer").textContent = t.footer;
       document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
       document.querySelectorAll("[data-only]").forEach(el => { el.hidden = el.dataset.only !== lang; });
       // Update links to carry lang param
       document.getElementById("tab-forecast").href = `index.html?lang=${lang}`;
+      document.getElementById("tab-archive").href = `archive.html?lang=${lang}`;
       document.getElementById("tab-method").href = `method.html?lang=${lang}`;
       history.replaceState(null, "", `?lang=${lang}`);
     }

@@ -297,7 +297,7 @@ def draw_base(job, var):
         title.set_text(TEXT[var][lang])
         sub.set_text(job["subtitle"][lang])
         cb.set_label(TEXT["cbar"][lang], fontsize=7.5)
-        credit.set_text(TEXT["credit"][lang])
+        credit.set_text(job["credit"][lang])
         leg = fig.legend(handles=legend_handles(var, lang, job["percentiles"]), loc="upper center",
                          bbox_to_anchor=(0.5, 0.108), ncol=3, fontsize=7.5, frameon=False, handlelength=2.2)
         save_png(fig, job["base"][lang][var])
@@ -384,7 +384,7 @@ def render_all(base, frames, exceed, persist, percentiles, lat, lon, maps):
                      **{v: fields[v] for v in THRESHOLD_FILES}, **{f"{v}_p50": thr[v][0] for v in THRESHOLD_FILES},
                      **{f"{v}_shown": np.where(persist[v][n], excess[v], np.minimum(excess[v], -0.1)) for v in THRESHOLD_FILES})
             name = f"syn_{f['step']:03d}.png"
-            job = {"npz": str(npz), "percentiles": percentiles,
+            job = {"npz": str(npz), "percentiles": percentiles, "credit": TEXT["credit"],
                    "base": {lang: {v: str(maps / lang / v / name) for v in THRESHOLD_FILES} for lang in LANGS},
                    "layers": {v: {layer: str(maps / "layers" / v / layer / name) for layer in LAYERS} for v in THRESHOLD_FILES},
                    "subtitle": {lang: f"ECMWF HRES · run {run[lang]} · +{f['step']} h · {TEXT['valid'][lang]} {fmt_time(f['valid'], lang)}"

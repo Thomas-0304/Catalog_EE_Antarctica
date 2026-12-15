@@ -3,3 +3,4 @@ site/maps/
 site/data/
 __pycache__/
 .DS_Store
+site/archive/

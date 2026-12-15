@@ -13,9 +13,12 @@ Tout tourne dans GitHub Actions : rien à installer en local.
 - `era5_thresholds.py` : téléchargement ERA5 (CDS) d'une année, puis calcul des percentiles.
 - `forecast_maps.py` : téléchargement HRES (open data, requêtes HTTP Range), classement des pixels,
   cartes, GIF et `site/data/manifest.json`.
-- `site/` : page HTML/CSS/JS (onglets Prévision et Méthode, FR/EN).
+- `archive_maps.py` : archive ERA5 depuis octobre 2026 (téléchargement CDS, événements, cartes,
+  `site/archive/archive.json`).
+- `site/` : pages HTML/CSS/JS (onglets Prévision, Archive et Méthode, FR/EN).
 - `.github/workflows/build-thresholds.yml` : calcul des seuils (à la main, ou automatiquement quand
   `era5_thresholds.py` change).
+- `.github/workflows/archive.yml` : met à jour l'archive ERA5 une fois par jour.
 - `.github/workflows/update-site.yml` : régénère et publie le site toutes les 6 h.
 
 ## Mise en place
@@ -52,6 +55,30 @@ la convertit en NetCDF int16 et la range dans la release `era5`. Une année déj
 release n'est pas retéléchargée : seul le premier calcul passe par le CDS. Deux jobs calculent ensuite
 les percentiles et publient les fichiers dans la release `thresholds`, d'où le workflow des cartes les
 lit. Quand le calcul réussit, le workflow des cartes se relance tout seul.
+
+## Archive ERA5
+
+`archive_maps.py` applique la même méthode (seuils, pas de 6 h, critère de 48 h) à ERA5 depuis le
+1er octobre 2026 (`START`), pour T2m seulement.
+
+- Chaque jour (workflow *Archive ERA5*, 13:17 UTC), le script télécharge les jours manquants jusqu'à
+  J-5 (`LATENCY_DAYS`) : T2m, pression au niveau de la mer et pression de surface, un NetCDF par mois.
+  Il commence le 29 septembre (`SPINUP_DAYS`) pour que le critère de 48 h soit évalué dès le 1er octobre.
+- Les mois récents sont en ERA5T (provisoire). Chaque mois est retéléchargé une fois,
+  `FINAL_AFTER_MONTHS` = 3 mois après sa fin ; `status.json` note s'il est définitif (`expver` 0001).
+- Seuls les pixels au sud de `LAT_LIMIT` = 60°S comptent. Les pixels en épisode ≥ 48 h au-dessus du
+  seuil le plus bas qui se touchent (côté ou coin, y compris à 180°) et se suivent dans le temps
+  forment un événement (`scipy.ndimage.label`). Pas de taille minimale.
+- Les cartes sont dessinées pour chaque événement, avec `MARGIN_STEPS` = 4 pas (1 jour) avant et
+  après. Une carte déjà dessinée n'est refaite que si ses données changent.
+- Tout est gardé dans la release `archive` : fichiers mensuels, `status.json` et
+  `archive_site.tar.gz` (cartes et `archive.json`). Le workflow du site récupère ce dernier avant de
+  publier, et se relance seul quand l'archive a été mise à jour.
+- Le tag `archive` doit exister sur GitLab (`git tag archive && git push origin archive`) : le
+  miroir efface sur GitHub les tags absents de GitLab, ce qui repasse la release en brouillon. Même
+  chose pour `era5` et `thresholds`.
+- Taille : environ 0,5 Mo de cartes par pas de 6 h, soit environ 0,7 Go par an. Un site GitHub Pages
+  publié est limité à 1 Go : à surveiller après environ un an.
 
 ## Modifier les percentiles
 

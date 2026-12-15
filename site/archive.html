@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Archive · Températures extrêmes en Antarctique</title>
+  <meta name="description" content="Archive ERA5 des épisodes de températures extrêmes en Antarctique depuis octobre 2026. / ERA5 archive of Antarctic temperature extremes since October 2026.">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand" data-i18n="brand">Extrêmes de température · Antarctique</span>
+    <div class="lang" role="group" aria-label="Langue / Language">
+      <button data-lang="fr">FR</button><button data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow" data-i18n="eyebrow">Outil de suivi · réanalyse ERA5</p>
+    <h1 data-i18n="title">Températures extrêmes en Antarctique</h1>
+    <p class="lead" data-i18n="lead"></p>
+    <nav class="tabs" role="tablist">
+      <a role="tab" id="tab-forecast" href="index.html" data-i18n="tab_forecast">Prévision</a>
+      <a role="tab" id="tab-archive" href="archive.html" aria-selected="true" data-i18n="tab_archive">Archive</a>
+      <a role="tab" id="tab-method" href="method.html" data-i18n="tab_method">Méthode</a>
+    </nav>
+  </section>
+
+  <main class="wrap grid" id="archive">
+    <section class="panel">
+      <p class="eyebrow" data-i18n="list_label">Archive ERA5</p>
+      <h2 data-i18n="list_title">Épisodes chauds depuis octobre 2026</h2>
+      <p class="muted small" id="info"></p>
+      <p class="muted small" id="version"></p>
+      <div id="events"></div>
+      <div id="viewer-home">
+        <div id="viewer" class="ev-grid" hidden>
+          <div>
+            <div class="pickers"><div class="picker" id="layer-picker" role="group"></div></div>
+            <div class="controls">
+              <button id="prev" class="ctrl" aria-label="‹">‹</button>
+              <button id="play" class="ctrl" aria-label="▶">▶</button>
+              <button id="next" class="ctrl" aria-label="›">›</button>
+              <input id="slider" type="range" min="0" max="0" value="0">
+              <output id="label"></output>
+            </div>
+            <figure class="stack">
+              <img id="map" alt="">
+              <img id="layer" alt="" aria-hidden="true">
+              <svg id="overlay" aria-hidden="true"></svg>
+            </figure>
+            <div class="buttons">
+              <button id="dl-image" class="btn" data-i18n="download_image">Télécharger l'image</button>
+            </div>
+          </div>
+          <dl class="ev-card" id="card"></dl>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <p class="eyebrow" data-i18n="legend_label">Légende</p>
+        <h2 data-i18n="legend_title">Lecture des cartes</h2>
+        <ul class="small legend" id="legend"></ul>
+        <p class="small"><a id="method-detail-link" href="method.html" data-i18n="method_more">Méthode détaillée →</a></p>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="wrap muted small" data-i18n="footer"></footer>
+  <script src="archive.js"></script>
+</body>
+</html>

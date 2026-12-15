@@ -1,0 +1,60 @@
+name: Archive ERA5
+
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [archive_maps.py]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment.yml
+          cache-environment: true
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/cartopy
+          key: cartopy-naturalearth-v1
+
+      - name: Release « archive »
+        run: |
+          gh release view archive >/dev/null 2>&1 || gh release create archive --prerelease --title "Archive ERA5 depuis octobre 2026" --notes "Fichiers ERA5 mensuels (T2m, pression au niveau de la mer, pression de surface, 0.5°, 6-horaire) et cartes de l'onglet Archive. Source : Copernicus Climate Change Service."
+
+      - name: Récupération
+        run: |
+          mkdir -p data/archive site
+          gh release download thresholds --dir data --pattern "thresholds_t2m.nc" --clobber
+          gh release download archive --dir data/archive --clobber || echo "Release archive vide"
+          if [ -f data/archive/archive_site.tar.gz ]; then tar -xzf data/archive/archive_site.tar.gz -C site; fi
+
+      - name: Clé CDS
+        run: |
+          printf 'url: https://cds.climate.copernicus.eu/api\nkey: %s\n' "${{ secrets.CDSAPI_KEY }}" > ~/.cdsapirc
+
+      - name: Téléchargement, détection et cartes
+        shell: bash -el {0}
+        run: python -u archive_maps.py
+
+      - name: Publication dans la release
+        run: |
+          tar -czf data/archive/archive_site.tar.gz -C site archive
+          gh release upload archive data/archive/archive_site.tar.gz $(cat data/archive/upload.txt) --clobber

@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ["Seuils ERA5"]
+    workflows: ["Seuils ERA5", "Archive ERA5"]
     types: [completed]
 
 permissions:
@@ -45,6 +45,13 @@ jobs:
       - name: Cartes
         shell: bash -el {0}
         run: python -u forecast_maps.py
+
+      - name: Archive ERA5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download archive --dir data --pattern "archive_site.tar.gz" --clobber || echo "Pas encore d'archive"
+          if [ -f data/archive_site.tar.gz ]; then tar -xzf data/archive_site.tar.gz -C site && rm site/archive/rendered.json; fi
 
       - uses: actions/upload-pages-artifact@v3
         with:

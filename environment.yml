@@ -12,3 +12,4 @@ dependencies:
   - cartopy
   - pillow
   - cdsapi
+  - scipy
