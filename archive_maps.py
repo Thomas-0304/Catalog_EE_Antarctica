@@ -310,6 +310,16 @@ def image_coords(points):
     return np.c_[px[:, 0] / w, 1 - px[:, 1] / h], (w, h)
 
 
+def place_stations(events):
+    kept = [s for e in events for s in e["stations"]]
+    if not kept:
+        return
+    xy, _ = image_coords([(s["lon"], s["lat"]) for s in kept])
+    for s, p in zip(kept, xy):
+        s["xy"] = [round(float(p[0]), 4), round(float(p[1]), 4)]
+        s["on_map"] = any(abs(s["lat"] - f["lat"]) < 0.05 and abs((s["lon"] - f["lon"] + 180) % 360 - 180) < 0.05 for f in fm.SITES)
+
+
 def circle_60s():
     (pole, edge), size = image_coords([(0, -90), (0, LAT_LIMIT)])
     radius = float(np.hypot(*((edge - pole) * size))) / size[0]
@@ -410,6 +420,7 @@ if __name__ == "__main__":
     labels = label_objects(persist[:, 0])
     events = describe(labels, persist, times, lat[south], lon, load_stations(lat[south], lon))
     add_stations(events, ds, thr, times, south)
+    place_stations(events)
     geometry = circle_60s()
     print(f"{len(events)} événements, {render_frames(ds, thr, persist, south, frame_steps(events), times, percentiles)} cartes dessinées")
     write_json(events, times, status, percentiles, geometry)

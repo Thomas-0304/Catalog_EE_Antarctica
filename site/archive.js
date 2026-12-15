@@ -25,7 +25,7 @@ const I18N = {
       "Cliquer sur un événement pour afficher sa carte et son curseur, qui couvre l'événement avec un jour avant et un jour après.",
       "Couleurs : écart de la température ERA5 à la médiane ERA5 1991–2020 du même point, de la même date (±2 j) et de la même heure UTC.",
       "{swatches} : seuil dépassé pendant au moins 48 h (8 pas de 6 h consécutifs), au sud de 60°S seulement.",
-      "Cercle en tirets : 60°S.",
+      "Cercle en tirets : 60°S. Cercle bleu : station dont le graphique est affiché sous la carte.",
       "Traits noirs : isobares tous les 4 hPa. Tirets verts : isotherme 0 °C.",
       "Un événement regroupe les pixels au-dessus du {pmin} pendant au moins 48 h qui se touchent et se suivent dans le temps. Seuls les événements où au moins un pixel tient le {top} pendant 48 h sont listés. Les autres zones colorées au même moment appartiennent à d'autres événements.",
     ],
@@ -60,7 +60,7 @@ const I18N = {
       "Click an event to show its map and slider, which covers the event with one day before and after.",
       "Colours: departure of ERA5 temperature from the ERA5 1991–2020 median at the same point, date (±2 d) and UTC hour.",
       "{swatches}: threshold exceeded for at least 48 h (8 consecutive 6-h steps), south of 60°S only.",
-      "Dashed circle: 60°S.",
+      "Dashed circle: 60°S. Blue circle: station whose chart is shown below the map.",
       "Black lines: isobars every 4 hPa. Green dashes: 0 °C isotherm.",
       "An event groups the grid points above the {pmin} for at least 48 h that touch each other and follow each other in time. Only events in which at least one grid point holds the {top} for 48 h are listed. Other coloured areas at the same time belong to other events.",
     ],
@@ -226,10 +226,28 @@ function buildCard(e) {
   $("card").innerHTML = items.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
 }
 
-function drawOverlay() {
+function stationMarks(e) {
+  const [w, h] = data.size, s = w / 1200, groups = [];
+  e.stations.forEach((st) => {
+    const x = st.xy[0] * w, y = st.xy[1] * h;
+    const g = groups.find((g) => Math.hypot(g.x - x, g.y - y) < 15 * s);
+    if (g) g.list.push(st); else groups.push({ x, y, list: [st] });
+  });
+  return groups.map(({ x, y, list }) => {
+    const named = list.filter((st) => !st.on_map);
+    const label = named.length ? named[0].name + (named.length > 1 ? ` +${named.length - 1}` : "") : "";
+    const left = x > 0.72 * w;
+    return `<circle cx="${x}" cy="${y}" r="${10 * s}" fill="none" stroke="#fff" stroke-width="${7 * s}"/>
+      <circle cx="${x}" cy="${y}" r="${10 * s}" fill="none" stroke="#1f4e8c" stroke-width="${3.5 * s}"/>
+      <circle cx="${x}" cy="${y}" r="${3.5 * s}" fill="#1f4e8c"/>
+      ${label ? `<text x="${x + (left ? -16 : 16) * s}" y="${y + 6 * s}" text-anchor="${left ? "end" : "start"}" font-family="Inter, sans-serif" font-size="${19 * s}" font-weight="700" fill="#1f4e8c" stroke="#fff" stroke-width="${5 * s}" paint-order="stroke">${label}</text>` : ""}`;
+  }).join("");
+}
+
+function drawOverlay(e) {
   const [w, h] = data.size, s = w / 1200;
   $("overlay").setAttribute("viewBox", `0 0 ${w} ${h}`);
-  $("overlay").innerHTML = `<circle cx="${data.pole[0] * w}" cy="${data.pole[1] * h}" r="${data.r60 * w}" fill="none" stroke="#0f1e2e" stroke-width="${2 * s}" stroke-dasharray="${10 * s} ${8 * s}" opacity=".7"/>`;
+  $("overlay").innerHTML = `<circle cx="${data.pole[0] * w}" cy="${data.pole[1] * h}" r="${data.r60 * w}" fill="none" stroke="#0f1e2e" stroke-width="${2 * s}" stroke-dasharray="${10 * s} ${8 * s}" opacity=".7"/>${stationMarks(e)}`;
 }
 
 function ticks(lo, hi) {
@@ -328,7 +346,7 @@ function openEvent(id, scroll = true) {
   buildPicker();
   buildCard(e);
   buildCharts(e);
-  drawOverlay();
+  drawOverlay(e);
   show(state.i);
   preload();
   writeUrl();
