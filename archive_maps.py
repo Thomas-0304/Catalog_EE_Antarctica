@@ -265,11 +265,8 @@ def image_coords(points):
     return np.c_[px[:, 0] / w, 1 - px[:, 1] / h], (w, h)
 
 
-def place_markers(events):
-    xy, size = image_coords([(e["max_lon"], e["max_lat"]) for e in events] + [(0, -90), (0, LAT_LIMIT)])
-    for e, p in zip(events, xy):
-        e["marker"] = [round(float(p[0]), 4), round(float(p[1]), 4)]
-    pole, edge = xy[-2], xy[-1]
+def circle_60s():
+    (pole, edge), size = image_coords([(0, -90), (0, LAT_LIMIT)])
     radius = float(np.hypot(*((edge - pole) * size))) / size[0]
     return {"size": list(size), "pole": [round(float(v), 4) for v in pole], "r60": round(radius, 4)}
 
@@ -367,6 +364,6 @@ if __name__ == "__main__":
     persist = fm.episodes(exceed, fm.MIN_HOURS // fm.STEP)
     labels = label_objects(persist[:, 0])
     events = describe(labels, persist, excess, times, lat[south], lon)
-    geometry = place_markers(events)
+    geometry = circle_60s()
     print(f"{len(events)} événements, {render_frames(ds, thr, persist, south, frame_steps(events), times, percentiles)} cartes dessinées")
     write_json(events, times, status, percentiles, geometry)
