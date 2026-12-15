@@ -23,6 +23,7 @@ SPINUP_DAYS = 2
 LATENCY_DAYS = 5
 FINAL_AFTER_MONTHS = 3
 LAT_LIMIT = -60.0
+MIN_LEVEL = 3
 MARGIN_STEPS = 4
 EARTH_RADIUS = 6371.0
 HOURS = [0, 6, 12, 18]
@@ -184,12 +185,10 @@ def load_series(status):
 def exceedance_series(ds, thr, south):
     times = pd.DatetimeIndex(ds.time.values)
     exceed = np.zeros((len(times), 3, south.sum(), ds.sizes["lon"]), bool)
-    excess = np.zeros((len(times), south.sum(), ds.sizes["lon"]), np.float32)
     for n, t in enumerate(times):
         frame = {"fields": {VAR: ds[VAR].values[n]}, "thr": {VAR: fm.thresholds_at(thr, t)}}
         exceed[n] = fm.exceedance([frame], VAR)[0][:, south]
-        excess[n] = (frame["fields"][VAR] - frame["thr"][VAR][1])[south]
-    return times, exceed, excess
+    return times, exceed
 
 
 def label_objects(mask):
@@ -220,7 +219,7 @@ def cell_area(lat):
     return EARTH_RADIUS ** 2 * np.radians(fm.RES) * np.abs(np.sin(np.radians(top)) - np.sin(np.radians(bottom)))
 
 
-def describe(labels, persist, excess, times, lat, lon):
+def describe(labels, persist, times, lat, lon):
     from scipy import ndimage
     area = cell_area(lat)
     sites = [(s["name"],) + fm.site_index(s, lat, lon) for s in fm.SITES if s["lat"] <= LAT_LIMIT]
@@ -229,19 +228,16 @@ def describe(labels, persist, excess, times, lat, lon):
         if sl is None:
             continue
         m = labels[sl] == k
+        held = persist[sl[0], :, sl[1], sl[2]] & m[:, None]
+        level = int(held.any(axis=(0, 2, 3)).nonzero()[0].max() + 1)
         steps = sl[0].start + np.flatnonzero(m.any(axis=(1, 2)))
         first, last = steps[0], steps[-1]
-        if times[last].date() < START:
+        if level < MIN_LEVEL or times[last].date() < START:
             continue
-        held = persist[sl[0], :, sl[1], sl[2]] & m[:, None]
-        ex = np.where(m, excess[sl], -np.inf)
-        t, i, j = np.unravel_index(ex.argmax(), ex.shape)
-        i, j = sl[1].start + i, sl[2].start + j
-        events.append({"id": f"{times[first]:%Y%m%d%H}-{i}-{j}", "start": iso(times[first]), "end": iso(times[last]),
-                       "hours": int(last - first + 1) * fm.STEP, "level": int(held.any(axis=(0, 2, 3)).nonzero()[0].max() + 1),
-                       "excess": round(float(ex.max()), 1), "peak": iso(times[sl[0].start + t]),
-                       "max_lat": round(float(lat[i]), 2), "max_lon": round(float((lon[j] + 180) % 360 - 180), 2),
-                       "area": int(round(float((m * area[sl[1]][None, :, None]).sum(axis=(1, 2)).max()), -2)),
+        extent = (m * area[sl[1]][None, :, None]).sum(axis=(1, 2))
+        events.append({"id": f"{times[first]:%Y%m%d%H}-{sl[1].start}-{sl[2].start}", "start": iso(times[first]), "end": iso(times[last]),
+                       "hours": int(last - first + 1) * fm.STEP, "level": level,
+                       "area": int(round(float(extent.max()), -2)), "peak": iso(times[sl[0].start + extent.argmax()]),
                        "stations": [name for name, si, sj in sites if (labels[:, si, sj] == k).any()],
                        "ongoing": bool(last == len(times) - 1),
                        "window": [iso(times[max(0, first - MARGIN_STEPS)]), iso(times[min(len(times) - 1, last + MARGIN_STEPS)])],
@@ -341,7 +337,7 @@ def final_until(status):
 def write_json(events, times, status, percentiles, geometry):
     out = {"generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "dataset": "ERA5",
            "first": f"{START.isoformat()}T00:00Z", "last": iso(times[-1]), "final_until": final_until(status),
-           "percentiles": percentiles, "min_hours": fm.MIN_HOURS, "lat_limit": LAT_LIMIT, "layers": fm.LAYERS,
+           "percentiles": percentiles, "min_hours": fm.MIN_HOURS, "min_level": MIN_LEVEL, "lat_limit": LAT_LIMIT, "layers": fm.LAYERS,
            "sites": [s["name"] for s in fm.SITES], **geometry, "events": events}
     (SITE_DIR / "archive.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
 
@@ -360,10 +356,10 @@ if __name__ == "__main__":
     thr = load_threshold(lat, lon)
     percentiles = [float(p) for p in thr.percentile.values[1:]]
     ds = load_series(status)
-    times, exceed, excess = exceedance_series(ds, thr, south)
+    times, exceed = exceedance_series(ds, thr, south)
     persist = fm.episodes(exceed, fm.MIN_HOURS // fm.STEP)
     labels = label_objects(persist[:, 0])
-    events = describe(labels, persist, excess, times, lat[south], lon)
+    events = describe(labels, persist, times, lat[south], lon)
     geometry = circle_60s()
     print(f"{len(events)} événements, {render_frames(ds, thr, persist, south, frame_steps(events), times, percentiles)} cartes dessinées")
     write_json(events, times, status, percentiles, geometry)

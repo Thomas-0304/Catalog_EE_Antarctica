@@ -69,6 +69,8 @@ lit. Quand le calcul réussit, le workflow des cartes se relance tout seul.
 - Seuls les pixels au sud de `LAT_LIMIT` = 60°S comptent. Les pixels en épisode ≥ 48 h au-dessus du
   seuil le plus bas qui se touchent (côté ou coin, y compris à 180°) et se suivent dans le temps
   forment un événement (`scipy.ndimage.label`). Pas de taille minimale.
+- Seuls les événements où au moins un pixel tient le seuil le plus haut pendant 48 h sont gardés
+  (`MIN_LEVEL` = 3, soit le 100e percentile) : les autres ne sont ni listés ni cartographiés.
 - Les cartes sont dessinées pour chaque événement, avec `MARGIN_STEPS` = 4 pas (1 jour) avant et
   après. Une carte déjà dessinée n'est refaite que si ses données changent.
 - Tout est gardé dans la release `archive` : fichiers mensuels, `status.json` et

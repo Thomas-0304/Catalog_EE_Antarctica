@@ -3,7 +3,7 @@ const I18N = {
     brand: "Extrêmes de température · Antarctique",
     eyebrow: "Outil de suivi · réanalyse ERA5",
     title: "Températures extrêmes en Antarctique",
-    lead: "Les épisodes où la température à 2 m de la réanalyse ERA5 a dépassé, pendant au moins 48 h, les {p} percentiles de la climatologie ERA5 1991–2020, au sud de 60°S, depuis le 1er octobre 2026.",
+    lead: "Les épisodes où la température à 2 m de la réanalyse ERA5 a dépassé le {top} percentile de la climatologie ERA5 1991–2020 pendant au moins 48 h, au sud de 60°S, depuis le 1er octobre 2026.",
     tab_forecast: "Prévision", tab_archive: "Archive", tab_method: "Méthode",
     list_label: "Archive ERA5", list_title: "Épisodes chauds depuis octobre 2026",
     info: "ERA5 du {first} au {last} · {n} · mis à jour le {gen}",
@@ -11,11 +11,10 @@ const I18N = {
     version_final: "Version définitive d'ERA5 jusqu'au {d}, version provisoire ERA5T ensuite (remplacée environ 3 mois après chaque mois).",
     version_t: "Version provisoire ERA5T, remplacée par la version définitive environ 3 mois après chaque mois.",
     noData: "L'archive n'est pas encore disponible.",
-    noEvents: "Aucun épisode détecté sur la période.",
+    noEvents: "Aucun épisode n'a atteint le {top} percentile sur la période.",
     ongoing: "en cours", max: "max",
-    start: "Début", end: "Fin", duration: "Durée", level: "Niveau maximal", excess: "Excès maximal",
+    start: "Début", end: "Fin", duration: "Durée", level: "Niveau maximal",
     area: "Surface au pic", stations: "Stations", none: "aucune",
-    excess_txt: "+{v} K au-dessus du {pmin}, le {t}, à {pos}",
     outside: "hors événement",
     layer_all: "Les trois", download_image: "Télécharger l'image",
     legend_label: "Légende", legend_title: "Lecture des cartes", method_more: "Méthode détaillée →",
@@ -25,18 +24,18 @@ const I18N = {
       "{swatches} : seuil dépassé pendant au moins 48 h (8 pas de 6 h consécutifs), au sud de 60°S seulement.",
       "Cercle en tirets : 60°S.",
       "Traits noirs : isobares tous les 4 hPa. Tirets verts : isotherme 0 °C.",
-      "Un événement regroupe les pixels en épisode qui se touchent et se suivent dans le temps. Les autres zones colorées au même moment appartiennent à d'autres événements.",
+      "Un événement regroupe les pixels au-dessus du {pmin} pendant au moins 48 h qui se touchent et se suivent dans le temps. Seuls les événements où au moins un pixel tient le {top} pendant 48 h sont listés. Les autres zones colorées au même moment appartiennent à d'autres événements.",
     ],
     footer: "Réanalyse ERA5, Copernicus Climate Change Service (version provisoire ERA5T pour les mois récents). Inspiré du site « Rivières atmosphériques en Antarctique » de Niels Dutrievoz.",
     months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
     mon: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
-    d: "j", locale: "fr-FR", west: "O",
+    d: "j", locale: "fr-FR",
   },
   en: {
     brand: "Temperature extremes · Antarctica",
     eyebrow: "Monitoring tool · ERA5 reanalysis",
     title: "Temperature extremes in Antarctica",
-    lead: "Episodes when ERA5 2 m temperature exceeded, for at least 48 h, the {p} percentiles of the ERA5 1991–2020 climatology, south of 60°S, since 1 October 2026.",
+    lead: "Episodes when ERA5 2 m temperature exceeded the {top} percentile of the ERA5 1991–2020 climatology for at least 48 h, south of 60°S, since 1 October 2026.",
     tab_forecast: "Forecast", tab_archive: "Archive", tab_method: "Method",
     list_label: "ERA5 archive", list_title: "Warm episodes since October 2026",
     info: "ERA5 from {first} to {last} · {n} · updated {gen}",
@@ -44,11 +43,10 @@ const I18N = {
     version_final: "Final ERA5 up to {d}, preliminary ERA5T afterwards (replaced about 3 months after each month).",
     version_t: "Preliminary ERA5T, replaced by the final version about 3 months after each month.",
     noData: "The archive is not available yet.",
-    noEvents: "No episode detected over the period.",
+    noEvents: "No episode reached the {top} percentile over the period.",
     ongoing: "ongoing", max: "max",
-    start: "Start", end: "End", duration: "Duration", level: "Highest level", excess: "Largest excess",
+    start: "Start", end: "End", duration: "Duration", level: "Highest level",
     area: "Area at peak", stations: "Stations", none: "none",
-    excess_txt: "+{v} K above the {pmin}, on {t}, at {pos}",
     outside: "outside the event",
     layer_all: "All three", download_image: "Download image",
     legend_label: "Legend", legend_title: "Reading the maps", method_more: "Detailed method →",
@@ -58,12 +56,12 @@ const I18N = {
       "{swatches}: threshold exceeded for at least 48 h (8 consecutive 6-h steps), south of 60°S only.",
       "Dashed circle: 60°S.",
       "Black lines: isobars every 4 hPa. Green dashes: 0 °C isotherm.",
-      "An event groups the pixels in an episode that touch each other and follow each other in time. Other coloured areas at the same time belong to other events.",
+      "An event groups the grid points above the {pmin} for at least 48 h that touch each other and follow each other in time. Only events in which at least one grid point holds the {top} for 48 h are listed. Other coloured areas at the same time belong to other events.",
     ],
     footer: "ERA5 reanalysis, Copernicus Climate Change Service (preliminary ERA5T for recent months). Inspired by Niels Dutrievoz's “Atmospheric rivers in Antarctica” site.",
     months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     mon: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-    d: "d", locale: "en-GB", west: "W",
+    d: "d", locale: "en-GB",
   },
 };
 const SWATCH = { k1: "var(--c1)", k2: "var(--c2)", k3: "var(--c3)" };
@@ -104,9 +102,14 @@ function swatches() {
   return percentiles().map((p, i) => `<span class='swatch' style='background:var(--c${i + 1})'></span> ≥ ${pct(p)}`).join(" · ");
 }
 
+function sub(s) {
+  const top = percentiles()[((data && data.min_level) || 3) - 1];
+  return s.replace("{p}", pctList()).replace("{pmin}", pct(percentiles()[0])).replace("{top}", pct(top));
+}
+
 function t(key) {
   const v = L()[key];
-  return typeof v === "string" ? v.replace("{p}", pctList()) : v;
+  return typeof v === "string" ? sub(v) : v;
 }
 
 function fill(s, values) { return Object.entries(values).reduce((a, [k, v]) => a.replace(`{${k}}`, v), s); }
@@ -134,11 +137,7 @@ function num(x, digits) { return x.toLocaleString(L().locale, { minimumFractionD
 
 function area(a) { return `${num(a, 0)} km²`; }
 
-function pos(lat, lon) {
-  return `${num(Math.abs(lat), 1)}°S ${num(Math.abs(lon), 1)}°${lon < 0 ? L().west : "E"}`;
-}
-
-function where(e) { return e.stations.length ? e.stations.join(", ") : `${t("max")} ${pos(e.max_lat, e.max_lon)}`; }
+function where(e) { return e.stations.length ? ` · ${e.stations.join(", ")}` : ""; }
 
 function stem(d) { return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}`; }
 
@@ -160,7 +159,7 @@ function applyLang() {
   document.documentElement.lang = state.lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === state.lang));
-  $("legend").innerHTML = t("legend").map((l) => `<li>${l.replace("{swatches}", swatches())}</li>`).join("");
+  $("legend").innerHTML = t("legend").map((l) => `<li>${sub(l).replace("{swatches}", swatches())}</li>`).join("");
 }
 
 function badges(e) {
@@ -172,7 +171,7 @@ function row(e) {
   return `<div class="event" id="ev-${e.id}">
     <button class="ev-head" data-event="${e.id}" aria-expanded="false">
       <span class="ev-dates">${short(new Date(e.start))} → ${short(new Date(e.end))}</span>
-      <span class="ev-meta">${duration(e.hours)} · ${area(e.area)} · ${where(e)}</span>
+      <span class="ev-meta">${duration(e.hours)} · ${area(e.area)}${where(e)}</span>
       ${badges(e)}<span class="ev-chev" aria-hidden="true">▾</span>
     </button>
     <div class="ev-body"></div>
@@ -213,7 +212,6 @@ function buildCard(e) {
     [t("end"), `${full(new Date(e.end))}${e.ongoing ? ` (${t("ongoing")})` : ""}`],
     [t("duration"), duration(e.hours)],
     [t("level"), `≥ ${pct(percentiles()[e.level - 1])}`],
-    [t("excess"), fill(t("excess_txt"), { v: num(e.excess, 1), pmin: pct(percentiles()[0]), t: full(new Date(e.peak)), pos: pos(e.max_lat, e.max_lon) })],
     [t("area"), area(e.area)],
     [t("stations"), e.stations.length ? e.stations.join(", ") : t("none")],
   ];
