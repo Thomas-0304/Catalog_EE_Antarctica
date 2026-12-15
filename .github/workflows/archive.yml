@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [archive_maps.py]
+    paths: [archive_maps.py, stations_ghcnh.csv]
 
 permissions:
   contents: write

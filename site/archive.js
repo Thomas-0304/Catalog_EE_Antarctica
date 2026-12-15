@@ -16,6 +16,9 @@ const I18N = {
     start: "Début", end: "Fin", duration: "Durée", level: "Niveau maximal",
     area: "Surface au pic", stations: "Stations", none: "aucune",
     outside: "hors événement",
+    charts: "Stations dans l'événement",
+    key_obs: "observé (GHCNh)", key_era5: "ERA5 T2m au point de grille", key_thr: "seuils {pmin} à {top}", key_inside: "point de grille dans l'événement",
+    chart_note: "Une station est un point, avec sa propre altitude ; le point de grille ERA5 couvre une maille de 0,5°. Un écart de quelques degrés est normal.",
     layer_all: "Les trois", download_image: "Télécharger l'image",
     legend_label: "Légende", legend_title: "Lecture des cartes", method_more: "Méthode détaillée →",
     legend: [
@@ -29,7 +32,7 @@ const I18N = {
     footer: "Réanalyse ERA5, Copernicus Climate Change Service (version provisoire ERA5T pour les mois récents). Inspiré du site « Rivières atmosphériques en Antarctique » de Niels Dutrievoz.",
     months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
     mon: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
-    d: "j", locale: "fr-FR",
+    d: "j", locale: "fr-FR", west: "O",
   },
   en: {
     brand: "Temperature extremes · Antarctica",
@@ -48,6 +51,9 @@ const I18N = {
     start: "Start", end: "End", duration: "Duration", level: "Highest level",
     area: "Area at peak", stations: "Stations", none: "none",
     outside: "outside the event",
+    charts: "Stations in the event",
+    key_obs: "observed (GHCNh)", key_era5: "ERA5 T2m at the grid point", key_thr: "{pmin} to {top} thresholds", key_inside: "grid point in the event",
+    chart_note: "A station is a point with its own elevation; the ERA5 grid point covers a 0.5° cell. A difference of a few degrees is normal.",
     layer_all: "All three", download_image: "Download image",
     legend_label: "Legend", legend_title: "Reading the maps", method_more: "Detailed method →",
     legend: [
@@ -61,13 +67,13 @@ const I18N = {
     footer: "ERA5 reanalysis, Copernicus Climate Change Service (preliminary ERA5T for recent months). Inspired by Niels Dutrievoz's “Atmospheric rivers in Antarctica” site.",
     months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     mon: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-    d: "d", locale: "en-GB",
+    d: "d", locale: "en-GB", west: "W",
   },
 };
 const SWATCH = { k1: "var(--c1)", k2: "var(--c2)", k3: "var(--c3)" };
 const STEP_MS = 6 * 3600 * 1000;
 const $ = (id) => document.getElementById(id);
-const state = { lang: "fr", layer: "all", event: null, i: 0, frames: [], timer: null };
+const state = { lang: "fr", layer: "all", event: null, i: 0, frames: [], timer: null, xOf: null };
 let data = null;
 
 function readUrl() {
@@ -137,7 +143,7 @@ function num(x, digits) { return x.toLocaleString(L().locale, { minimumFractionD
 
 function area(a) { return `${num(a, 0)} km²`; }
 
-function where(e) { return e.stations.length ? ` · ${e.stations.join(", ")}` : ""; }
+function coord(lat, lon) { return `${num(Math.abs(lat), 2)}°S ${num(Math.abs(lon), 2)}°${lon < 0 ? L().west : "E"}`; }
 
 function stem(d) { return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}`; }
 
@@ -164,14 +170,16 @@ function applyLang() {
 
 function badges(e) {
   const live = e.ongoing ? `<span class="badge live">${t("ongoing")}</span>` : "";
-  return `${live}<span class="badge k${e.level}">${t("max")} ${pct(percentiles()[e.level - 1])}</span>`;
+  const names = e.stations.map((s) => s.name);
+  const st = names.slice(0, 3).map((n) => `<span class="badge st">${n}</span>`).join("") + (names.length > 3 ? `<span class="badge st">+${names.length - 3}</span>` : "");
+  return `${live}<span class="badge k${e.level}">${t("max")} ${pct(percentiles()[e.level - 1])}</span>${st}`;
 }
 
 function row(e) {
   return `<div class="event" id="ev-${e.id}">
     <button class="ev-head" data-event="${e.id}" aria-expanded="false">
       <span class="ev-dates">${short(new Date(e.start))} → ${short(new Date(e.end))}</span>
-      <span class="ev-meta">${duration(e.hours)} · ${area(e.area)}${where(e)}</span>
+      <span class="ev-meta">${duration(e.hours)} · ${area(e.area)}</span>
       ${badges(e)}<span class="ev-chev" aria-hidden="true">▾</span>
     </button>
     <div class="ev-body"></div>
@@ -213,7 +221,7 @@ function buildCard(e) {
     [t("duration"), duration(e.hours)],
     [t("level"), `≥ ${pct(percentiles()[e.level - 1])}`],
     [t("area"), area(e.area)],
-    [t("stations"), e.stations.length ? e.stations.join(", ") : t("none")],
+    [t("stations"), e.stations.length ? e.stations.map((x) => x.name).join(", ") : t("none")],
   ];
   $("card").innerHTML = items.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
 }
@@ -222,6 +230,48 @@ function drawOverlay() {
   const [w, h] = data.size, s = w / 1200;
   $("overlay").setAttribute("viewBox", `0 0 ${w} ${h}`);
   $("overlay").innerHTML = `<circle cx="${data.pole[0] * w}" cy="${data.pole[1] * h}" r="${data.r60 * w}" fill="none" stroke="#0f1e2e" stroke-width="${2 * s}" stroke-dasharray="${10 * s} ${8 * s}" opacity=".7"/>`;
+}
+
+function ticks(lo, hi) {
+  const step = [1, 2, 5, 10].find((s) => (hi - lo) / s <= 6) || 20;
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v);
+  return out;
+}
+
+function chart(s, frames) {
+  const W = 640, H = 230, l = 44, r = 10, top = 10, bot = 26;
+  const t0 = frames[0].getTime(), t1 = frames[frames.length - 1].getTime();
+  const x = (ms) => l + ((ms - t0) / (t1 - t0)) * (W - l - r);
+  const obs = s.obs.map(([d, v]) => [Date.parse(d), v]);
+  const all = obs.map((o) => o[1]).concat(s.era5, ...s.thr);
+  const lo = Math.floor(Math.min(...all)) - 1, hi = Math.ceil(Math.max(...all)) + 1;
+  const y = (v) => top + ((hi - v) / (hi - lo)) * (H - top - bot);
+  const line = (pts, style) => `<polyline fill="none" style="${style}" points="${pts.map(([a, b]) => `${x(a).toFixed(1)},${y(b).toFixed(1)}`).join(" ")}"/>`;
+  const half = 3 * 3600 * 1000;
+  const shade = frames.map((f, k) => s.inside[k] ? `<rect x="${x(Math.max(t0, f - half)).toFixed(1)}" y="${top}" width="${(x(Math.min(t1, f.getTime() + half)) - x(Math.max(t0, f - half))).toFixed(1)}" height="${H - top - bot}" fill="#e9edf2"/>` : "").join("");
+  const grid = ticks(lo, hi).map((v) => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="#d8dee6" stroke-width="1"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${num(v, 0)}</text>`).join("");
+  const days = frames.filter((f) => f.getUTCHours() === 0).map((f) => `<line x1="${x(f.getTime())}" x2="${x(f.getTime())}" y1="${H - bot}" y2="${H - bot + 4}" stroke="#5b6b7d"/><text x="${x(f.getTime())}" y="${H - 8}" text-anchor="middle">${f.getUTCDate()} ${L().mon[f.getUTCMonth()]}</text>`).join("");
+  const thr = s.thr.map((row, k) => line(frames.map((f, n) => [f.getTime(), row[n]]), `stroke:var(--c${k + 1});stroke-width:2`)).join("");
+  const era5 = line(frames.map((f, n) => [f.getTime(), s.era5[n]]), "stroke:#1f4e8c;stroke-width:2.2");
+  const dots = obs.map(([a, b]) => `<circle cx="${x(a).toFixed(1)}" cy="${y(b).toFixed(1)}" r="2.2" fill="#0f1e2e"/>`).join("");
+  return `<div class="chart">
+    <p class="chart-title">${s.name} <span class="muted">· ${coord(s.lat, s.lon)}</span></p>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${s.name}">
+      ${shade}${grid}${days}
+      <text x="12" y="${top + 4}" transform="rotate(-90 12 ${top + 4})" text-anchor="end">°C</text>
+      ${thr}${era5}${line(obs, "stroke:#0f1e2e;stroke-width:1;opacity:.45")}${dots}
+      <line class="cursor" x1="0" x2="0" y1="${top}" y2="${H - bot}" stroke="#0f1e2e" stroke-width="1.5" stroke-dasharray="4 3"/>
+    </svg>
+  </div>`;
+}
+
+function buildCharts(e) {
+  if (!e.stations.length) { $("charts").innerHTML = ""; state.xOf = null; return; }
+  const frames = state.frames, t0 = frames[0].getTime(), t1 = frames[frames.length - 1].getTime();
+  state.xOf = (ms) => 44 + ((ms - t0) / (t1 - t0)) * (640 - 44 - 10);
+  const key = `<p class="small chart-key">${["obs", "era5", "thr", "inside"].map((k) => `<span class="ki"><span class="key ${k}"></span>${t(`key_${k}`)}</span>`).join("")}</p>`;
+  $("charts").innerHTML = `<h3 class="charts-title">${t("charts")}</h3>${key}${e.stations.map((s) => chart(s, frames)).join("")}<p class="small muted">${t("chart_note")}</p>`;
 }
 
 function show(i) {
@@ -235,6 +285,7 @@ function show(i) {
   $("layer").src = layerUrl();
   $("label").textContent = `${full(f)}${inside ? "" : ` · ${t("outside")}`}`;
   $("label").classList.toggle("outside", !inside);
+  if (state.xOf) document.querySelectorAll("#charts .cursor").forEach((c) => { const v = state.xOf(f.getTime()).toFixed(1); c.setAttribute("x1", v); c.setAttribute("x2", v); });
 }
 
 function preload() {
@@ -276,6 +327,7 @@ function openEvent(id, scroll = true) {
   $("slider").max = state.frames.length - 1;
   buildPicker();
   buildCard(e);
+  buildCharts(e);
   drawOverlay();
   show(state.i);
   preload();

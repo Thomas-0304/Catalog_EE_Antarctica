@@ -15,6 +15,9 @@ ERA5_DIR = Path("data/archive")
 WORK_DIR = Path("data/archive_work")
 SITE_DIR = Path("site/archive")
 THRESHOLD_FILE = Path("data/thresholds_t2m.nc")
+STATIONS_FILE = Path("stations_ghcnh.csv")
+GHCNH_URL = "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/{year}/psv/GHCNh_{id}_{year}.psv"
+GOOD_QUALITY = ["", "0", "1", "4", "5", "9", "A"]
 STATUS_FILE = ERA5_DIR / "status.json"
 UPLOAD_FILE = ERA5_DIR / "upload.txt"
 RENDERED_FILE = SITE_DIR / "rendered.json"
@@ -219,10 +222,17 @@ def cell_area(lat):
     return EARTH_RADIUS ** 2 * np.radians(fm.RES) * np.abs(np.sin(np.radians(top)) - np.sin(np.radians(bottom)))
 
 
-def describe(labels, persist, times, lat, lon):
+def load_stations(lat, lon):
+    st = pd.read_csv(STATIONS_FILE, dtype={"id": str, "name": str})
+    st = st[st["lat"] <= LAT_LIMIT].copy()
+    st["i"] = [int(np.abs(lat - v).argmin()) for v in st["lat"]]
+    st["j"] = [int(np.abs(lon - np.mod(v, 360)).argmin()) for v in st["lon"]]
+    return st
+
+
+def describe(labels, persist, times, lat, lon, stations):
     from scipy import ndimage
     area = cell_area(lat)
-    sites = [(s["name"],) + fm.site_index(s, lat, lon) for s in fm.SITES if s["lat"] <= LAT_LIMIT]
     events = []
     for k, sl in enumerate(ndimage.find_objects(labels), start=1):
         if sl is None:
@@ -235,14 +245,53 @@ def describe(labels, persist, times, lat, lon):
         if level < MIN_LEVEL or times[last].date() < START:
             continue
         extent = (m * area[sl[1]][None, :, None]).sum(axis=(1, 2))
+        lo, hi = max(0, first - MARGIN_STEPS), min(len(times) - 1, last + MARGIN_STEPS)
+        near = [{"id": s.id, "name": s.name, "lat": s.lat, "lon": s.lon, "i": s.i, "j": s.j,
+                 "inside": (labels[lo:hi + 1, s.i, s.j] == k).astype(int).tolist()}
+                for s in stations.itertuples() if (labels[:, s.i, s.j] == k).any()]
         events.append({"id": f"{times[first]:%Y%m%d%H}-{sl[1].start}-{sl[2].start}", "start": iso(times[first]), "end": iso(times[last]),
                        "hours": int(last - first + 1) * fm.STEP, "level": level,
                        "area": int(round(float(extent.max()), -2)), "peak": iso(times[sl[0].start + extent.argmax()]),
-                       "stations": [name for name, si, sj in sites if (labels[:, si, sj] == k).any()],
-                       "ongoing": bool(last == len(times) - 1),
-                       "window": [iso(times[max(0, first - MARGIN_STEPS)]), iso(times[min(len(times) - 1, last + MARGIN_STEPS)])],
-                       "steps": [int(max(0, first - MARGIN_STEPS)), int(min(len(times) - 1, last + MARGIN_STEPS))]})
+                       "stations": near, "ongoing": bool(last == len(times) - 1),
+                       "window": [iso(times[lo]), iso(times[hi])], "steps": [int(lo), int(hi)]})
     return sorted(events, key=lambda e: e["start"], reverse=True)
+
+
+def read_ghcnh(station, year):
+    try:
+        df = pd.read_csv(GHCNH_URL.format(id=station, year=year), sep="|", dtype=str, keep_default_na=False,
+                         usecols=["DATE", "temperature", "temperature_Quality_Code"])
+    except Exception as err:
+        print(f"GHCNh {station} {year} : {err}", flush=True)
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    df = df[(df["temperature"] != "") & df["temperature_Quality_Code"].isin(GOOD_QUALITY)]
+    return pd.Series(df["temperature"].astype(float).values, index=pd.to_datetime(df["DATE"]))
+
+
+def add_stations(events, ds, thr, times, south):
+    offset = int(np.flatnonzero(south)[0])
+    cache = {}
+    for e in events:
+        lo, hi = e["steps"]
+        window = times[lo:hi + 1]
+        kept = []
+        for s in e["stations"]:
+            years = sorted({window[0].year, window[-1].year})
+            for y in years:
+                if (s["id"], y) not in cache:
+                    cache[(s["id"], y)] = read_ghcnh(s["id"], y)
+            obs = pd.concat([cache[(s["id"], y)] for y in years])
+            obs = obs[(obs.index >= window[0]) & (obs.index <= window[-1])]
+            if obs.empty:
+                continue
+            i, j = offset + s["i"], s["j"]
+            point = thr.threshold.isel(lat=i, lon=j).sel(doy=xr.DataArray([fm.doy365(t) for t in window], dims="t"),
+                                                       hour=xr.DataArray(window.hour.values, dims="t")).values
+            kept.append({"id": s["id"], "name": s["name"], "lat": s["lat"], "lon": s["lon"], "inside": s["inside"],
+                         "era5": np.round(ds[VAR].values[lo:hi + 1, i, j] - 273.15, 1).tolist(),
+                         "thr": np.round(point[1:] - 273.15, 1).tolist(),
+                         "obs": [[iso(t), round(float(v), 1)] for t, v in obs.items()]})
+        e["stations"] = kept
 
 
 def image_coords(points):
@@ -338,7 +387,7 @@ def write_json(events, times, status, percentiles, geometry):
     out = {"generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "dataset": "ERA5",
            "first": f"{START.isoformat()}T00:00Z", "last": iso(times[-1]), "final_until": final_until(status),
            "percentiles": percentiles, "min_hours": fm.MIN_HOURS, "min_level": MIN_LEVEL, "lat_limit": LAT_LIMIT, "layers": fm.LAYERS,
-           "sites": [s["name"] for s in fm.SITES], **geometry, "events": events}
+           **geometry, "events": events}
     (SITE_DIR / "archive.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
 
 
@@ -359,7 +408,8 @@ if __name__ == "__main__":
     times, exceed = exceedance_series(ds, thr, south)
     persist = fm.episodes(exceed, fm.MIN_HOURS // fm.STEP)
     labels = label_objects(persist[:, 0])
-    events = describe(labels, persist, times, lat[south], lon)
+    events = describe(labels, persist, times, lat[south], lon, load_stations(lat[south], lon))
+    add_stations(events, ds, thr, times, south)
     geometry = circle_60s()
     print(f"{len(events)} événements, {render_frames(ds, thr, persist, south, frame_steps(events), times, percentiles)} cartes dessinées")
     write_json(events, times, status, percentiles, geometry)

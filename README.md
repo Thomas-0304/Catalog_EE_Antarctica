@@ -71,6 +71,11 @@ lit. Quand le calcul réussit, le workflow des cartes se relance tout seul.
   forment un événement (`scipy.ndimage.label`). Pas de taille minimale.
 - Seuls les événements où au moins un pixel tient le seuil le plus haut pendant 48 h sont gardés
   (`MIN_LEVEL` = 3, soit le 100e percentile) : les autres ne sont ni listés ni cartographiés.
+- Stations : `stations_ghcnh.csv` liste les stations GHCNh (NOAA) au sud de 60°S. Pour chaque
+  événement, les stations dont le point de grille le plus proche fait partie de l'événement ont un
+  graphique (température observée, T2m ERA5 et seuils du point de grille). Les relevés sont lus à
+  chaque run dans les fichiers annuels GHCNh ; les valeurs de qualité 2, 3, 6 ou 7 (douteuses ou
+  erronées) sont écartées. Modifier ce fichier relance l'archive.
 - Les cartes sont dessinées pour chaque événement, avec `MARGIN_STEPS` = 4 pas (1 jour) avant et
   après. Une carte déjà dessinée n'est refaite que si ses données changent.
 - Tout est gardé dans la release `archive` : fichiers mensuels, `status.json` et
