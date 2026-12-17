@@ -20,7 +20,7 @@ ROOT = "https://data.ecmwf.int/forecasts"
 MAX_STEP = 120
 STEP = 6
 MIN_HOURS = 48
-HALF_WINDOW = 2
+HALF_WINDOW = 10
 RES = 0.5
 LAT_NORTH = -30.0
 DPI = 150
@@ -41,8 +41,8 @@ SITES = [
 TEXT = {
     "t2m": {"fr": "Température à 2 m : anomalie et extrêmes", "en": "2 m temperature: anomaly and extremes"},
     "t850": {"fr": "Température à 850 hPa : anomalie et extrêmes", "en": "850 hPa temperature: anomaly and extremes"},
-    "cbar": {"fr": "Écart à la médiane ERA5 1991–2020, même date (±2 j) et même heure UTC (K)",
-             "en": "Departure from the ERA5 1991–2020 median, same date (±2 d) and UTC hour (K)"},
+    "cbar": {"fr": f"Écart à la médiane ERA5 1991–2020, même date (±{HALF_WINDOW} j) et même heure UTC (K)",
+             "en": f"Departure from the ERA5 1991–2020 median, same date (±{HALF_WINDOW} d) and UTC hour (K)"},
     "duration": {"fr": f"pendant ≥ {MIN_HOURS} h", "en": f"for ≥ {MIN_HOURS} h"},
     "valid": {"fr": "valide", "en": "valid"},
     "zero": {"fr": "Isotherme 0 °C", "en": "0 °C isotherm"},
@@ -142,6 +142,7 @@ def load_thresholds(lat, lon):
     for var, path in THRESHOLD_FILES.items():
         ds = xr.open_dataset(path)
         assert np.allclose(ds.lat.values, lat) and np.allclose(ds.lon.values, lon)
+        assert ds.threshold.attrs["window_days"] == 2 * HALF_WINDOW + 1, f"HALF_WINDOW = {HALF_WINDOW} ici, mais {path} est calculé sur {ds.threshold.attrs['window_days']} jours"
         out[var] = ds
     return out
 

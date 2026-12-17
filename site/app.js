@@ -16,7 +16,7 @@ const I18N = {
     below: "850 hPa sous la surface",
     inst: "dépassement instantané",
     legend: [
-      "Couleurs : écart de la température prévue à la médiane ERA5 1991–2020 du même point, de la même date (±2 j) et de la même heure UTC.",
+      "Couleurs : écart de la température prévue à la médiane ERA5 1991–2020 du même point, de la même date (±{hw} j) et de la même heure UTC.",
       "{swatches} : seuil dépassé pendant au moins 48 h (8 échéances consécutives), même climatologie.",
       "Traits noirs : isobares tous les 4 hPa. Tirets verts : isotherme 0 °C. Gris (T850) : niveau 850 hPa sous la surface.",
     ],
@@ -40,7 +40,7 @@ const I18N = {
     below: "850 hPa below ground",
     inst: "instantaneous exceedance",
     legend: [
-      "Colours: departure of the forecast temperature from the ERA5 1991–2020 median at the same point, date (±2 d) and UTC hour.",
+      "Colours: departure of the forecast temperature from the ERA5 1991–2020 median at the same point, date (±{hw} d) and UTC hour.",
       "{swatches}: threshold exceeded for at least 48 h (8 consecutive lead times), same climatology.",
       "Black lines: isobars every 4 hPa. Green dashes: 0 °C isotherm. Grey (T850): 850 hPa level below ground.",
     ],
@@ -90,6 +90,10 @@ function t(key) {
   return typeof v === "string" ? v.replace("{p}", pctList()) : v;
 }
 
+function hw() {
+  return (manifest && manifest.half_window) || 10;
+}
+
 function fmt(iso, weekday = true) {
   const d = new Date(iso);
   const p = (n) => String(n).padStart(2, "0");
@@ -104,7 +108,7 @@ function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === state.lang));
   document.querySelectorAll("[data-only]").forEach((el) => { el.hidden = el.dataset.only !== state.lang; });
-  $("legend").innerHTML = t("legend").map((l) => `<li>${l.replace("{swatches}", swatches())}</li>`).join("");
+  $("legend").innerHTML = t("legend").map((l) => `<li>${l.replace("{swatches}", swatches()).replace("{hw}", hw())}</li>`).join("");
 }
 
 function applyTab() {

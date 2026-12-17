@@ -34,7 +34,7 @@
       <h3>1. Variables</h3>
       <p><b>T2m</b> : température à 2 m, la plus proche de ce que mesurent les stations, mais très sensible à l'inversion de surface sur le plateau. <b>T850</b> : température à 850 hPa, représentative des masses d'air et des advections chaudes. Elle n'est pas définie là où le niveau 850 hPa est sous la surface (pression de surface &lt; 850 hPa, en gris sur les cartes), c'est-à-dire sur une grande partie du continent.</p>
       <h3>2. Seuils climatologiques</h3>
-      <p>Pour chaque point de grille (0,5°), chaque heure UTC (00, 06, 12, 18) et chaque jour calendaire, on rassemble les valeurs ERA5 de ce jour ±2 jours sur les 30 années 1991–2020, soit 5 × 30 = <b>150 valeurs</b> (158 pour les jours voisins du 29 février, rattaché au 28). Ces valeurs sont triées et on y lit les <b>99<sup>e</sup>, 99.5<sup>e</sup> et 100<sup>e</sup> percentiles</b>, ainsi que la médiane (50<sup>e</sup>), qui sert au fond de carte. Le calcul utilise <code>numpy.percentile</code> (méthode « linear ») et ne suppose aucune forme de distribution. Séparer les heures UTC retire le cycle diurne : un dépassement l'après-midi est comparé à des après-midis.</p>
+      <p>Pour chaque point de grille (0,5°), chaque heure UTC (00, 06, 12, 18) et chaque jour calendaire, on rassemble les valeurs ERA5 de ce jour ±10 jours sur les 30 années 1991–2020, soit 21 × 30 = <b>630 valeurs</b> (638 pour les jours situés à 10 jours ou moins du 29 février, rattaché au 28). Ces valeurs sont triées et on y lit les <b>99<sup>e</sup>, 99.5<sup>e</sup> et 100<sup>e</sup> percentiles</b>, ainsi que la médiane (50<sup>e</sup>), qui sert au fond de carte. Le calcul utilise <code>numpy.percentile</code> (méthode « linear ») et ne suppose aucune forme de distribution. Séparer les heures UTC retire le cycle diurne : un dépassement l'après-midi est comparé à des après-midis.</p>
       <h3>3. Critère de durée</h3>
       <p>À chaque échéance, la température prévue est comparée aux seuils du même jour calendaire et de la même heure UTC. Un pixel n'est coloré au niveau d'un percentile que s'il appartient à une suite d'<b>au moins 8 échéances consécutives (48 h)</b> au-dessus de ce seuil, d'après la définition générique de l'OMM (au moins deux jours consécutifs). Le critère est évalué pour chaque pixel et chaque percentile séparément. Seule la fenêtre de prévision (0 à 120 h) est connue : un épisode commencé avant le run ou prolongé après +120 h n'est compté que sur sa partie visible. Le fond de carte montre l'écart à la médiane, calculée de la même façon.</p>
       <h3>4. Positionnement par rapport aux standards</h3>
@@ -42,7 +42,7 @@
       <table>
         <tr><th></th><th>ETCCDI (TX90p, WSDI)</th><th>Ce site</th></tr>
         <tr><td>Seuil</td><td>par jour calendaire</td><td>par jour calendaire et par heure UTC</td></tr>
-        <tr><td>Fenêtre</td><td>5 jours</td><td>5 jours</td></tr>
+        <tr><td>Fenêtre</td><td>5 jours</td><td>21 jours</td></tr>
         <tr><td>Période de base</td><td>30 ans (1961–1990 à l'origine)</td><td>1991–2020</td></tr>
         <tr><td>Percentile</td><td>99<sup>e</sup></td><td>99<sup>e</sup>, plus 99.5<sup>e</sup> et 100<sup>e</sup></td></tr>
         <tr><td>Variable</td><td>TX et TN journaliers</td><td>T2m et T850 instantanées toutes les 6 h</td></tr>
@@ -66,15 +66,15 @@
       <h3>Données</h3>
       <ul>
         <li><b>Prévisions</b> : modèle déterministe ECMWF IFS (HRES, 0,25°, open data), runs de 00 et 12 UTC, échéances de 0 à 120 h toutes les 6 h, échantillonnées sur la grille de 0,5° des seuils.</li>
-        <li><b>Seuils</b> : réanalyse ERA5 (Hersbach et al. 2020), 1991–2020, 6-horaire, 0,5°, fenêtre de ±2 jours.</li>
+        <li><b>Seuils</b> : réanalyse ERA5 (Hersbach et al. 2020), 1991–2020, 6-horaire, 0,5°, fenêtre de ±10 jours.</li>
       </ul>
       <h3>Limites</h3>
       <ul>
         <li>Les seuils viennent d'ERA5 et la prévision de l'IFS opérationnel : leurs biais respectifs, notamment pour T2m sur le plateau, se répercutent sur la fréquence des dépassements.</li>
-        <li>Le 100<sup>e</sup> percentile repose sur les deux valeurs les plus chaudes des 150 : c'est un ordre de grandeur, pas une valeur précise.</li>
+        <li>Le 99<sup>e</sup> percentile se situe juste sous les 7 valeurs les plus chaudes des 630, et le 100<sup>e</sup> est la plus chaude : ce sont des ordres de grandeur, pas des valeurs précises.</li>
         <li>Les seuils datent de 1991–2020 : avec le réchauffement, on s'attend aujourd'hui à plus de dépassements que les fréquences nominales (10 %, 5 % et 1 %).</li>
         <li>Les épisodes à cheval sur le début ou la fin de la fenêtre de prévision peuvent ne pas atteindre 48 h dans la partie visible.</li>
-        <li>Une fenêtre glissante mélange un peu le cycle saisonnier dans les seuils ; ce biais reste faible avec 5 jours, mais devient important avec des fenêtres plus larges (Brunner et Voigt 2024).</li>
+        <li>Une fenêtre glissante mélange un peu le cycle saisonnier dans les seuils ; ce biais est négligeable avec 5 jours et augmente avec la largeur de la fenêtre (Brunner et Voigt 2024). Avec 21 jours, il peut relever les seuils et faire manquer des dépassements en intersaison, quand la température change vite au fil de la saison ; en contrepartie, chaque seuil repose sur 630 valeurs au lieu de 150.</li>
       </ul>
       <h3>Références</h3>
       <ol class="refs">
@@ -101,7 +101,7 @@
       <h3>1. Variables</h3>
       <p><b>T2m</b>: 2 m temperature, closest to what stations measure, but very sensitive to the surface inversion on the plateau. <b>T850</b>: 850 hPa temperature, representative of air masses and warm advection. It is undefined where the 850 hPa level lies below the surface (surface pressure &lt; 850 hPa, grey on the maps), i.e. over much of the continent.</p>
       <h3>2. Climatological thresholds</h3>
-      <p>For each grid point (0.5°), each UTC hour (00, 06, 12, 18) and each calendar day, the ERA5 values of that day ±2 days over the 30 years 1991–2020 are gathered: 5 × 30 = <b>150 values</b> (158 for days next to 29 February, which is counted as 28 February). These values are sorted and the <b>99th, 99.5th and 100th percentiles</b> are read, together with the median (50th), used for the map background. The calculation uses <code>numpy.percentile</code> (“linear” method) and assumes no distribution shape. Separating UTC hours removes the diurnal cycle: an afternoon exceedance is compared with afternoons.</p>
+      <p>For each grid point (0.5°), each UTC hour (00, 06, 12, 18) and each calendar day, the ERA5 values of that day ±10 days over the 30 years 1991–2020 are gathered: 21 × 30 = <b>630 values</b> (638 for days within 10 days of 29 February, which is counted as 28 February). These values are sorted and the <b>99th, 99.5th and 100th percentiles</b> are read, together with the median (50th), used for the map background. The calculation uses <code>numpy.percentile</code> (“linear” method) and assumes no distribution shape. Separating UTC hours removes the diurnal cycle: an afternoon exceedance is compared with afternoons.</p>
       <h3>3. Duration criterion</h3>
       <p>At each lead time, the forecast temperature is compared with the thresholds for the same calendar day and UTC hour. A pixel is coloured at a percentile level only if it belongs to a run of <b>at least 8 consecutive lead times (48 h)</b> above that threshold, following the generic WMO definition (at least two consecutive days). The criterion is evaluated for each pixel and each percentile separately. Only the forecast window (0 to 120 h) is known: an episode that started before the run or continues after +120 h is counted only over its visible part. The background shows the departure from the median, computed the same way.</p>
       <h3>4. Relation to standards</h3>
@@ -109,7 +109,7 @@
       <table>
         <tr><th></th><th>ETCCDI (TX90p, WSDI)</th><th>This site</th></tr>
         <tr><td>Threshold</td><td>per calendar day</td><td>per calendar day and UTC hour</td></tr>
-        <tr><td>Window</td><td>5 days</td><td>5 days</td></tr>
+        <tr><td>Window</td><td>5 days</td><td>21 days</td></tr>
         <tr><td>Base period</td><td>30 years (originally 1961–1990)</td><td>1991–2020</td></tr>
         <tr><td>Percentile</td><td>90th</td><td>99th, 99.5th and 100th</td></tr>
         <tr><td>Variable</td><td>daily TX and TN</td><td>instantaneous T2m and T850 every 6 h</td></tr>
@@ -133,15 +133,15 @@
       <h3>Data</h3>
       <ul>
         <li><b>Forecasts</b>: ECMWF IFS deterministic model (HRES, 0.25°, open data), 00 and 12 UTC runs, lead times 0 to 120 h every 6 h, sampled on the 0.5° threshold grid.</li>
-        <li><b>Thresholds</b>: ERA5 reanalysis (Hersbach et al. 2020), 1991–2020, 6-hourly, 0.5°, ±2-day window.</li>
+        <li><b>Thresholds</b>: ERA5 reanalysis (Hersbach et al. 2020), 1991–2020, 6-hourly, 0.5°, ±10-day window.</li>
       </ul>
       <h3>Limitations</h3>
       <ul>
         <li>Thresholds come from ERA5 and forecasts from the operational IFS: their respective biases, especially for T2m on the plateau, affect exceedance frequencies.</li>
-        <li>The 99th percentile rests on the two warmest of the 150 values: it is an order of magnitude, not a precise value.</li>
+        <li>The 99th percentile lies just below the 7 warmest of the 630 values, and the 100th is the warmest: these are orders of magnitude, not precise values.</li>
         <li>Thresholds date from 1991–2020: with warming, more exceedances than the nominal frequencies (10 %, 5 % and 1 %) are expected today.</li>
         <li>Episodes straddling the start or end of the forecast window may not reach 48 h within its visible part.</li>
-        <li>A running window mixes some of the seasonal cycle into the thresholds; this bias stays small with 5 days but becomes large with wider windows (Brunner and Voigt 2024).</li>
+        <li>A running window mixes some of the seasonal cycle into the thresholds; this bias is negligible with 5 days and grows with the window width (Brunner and Voigt 2024). With 21 days, it can raise the thresholds and miss exceedances in the transition seasons, when temperature changes quickly through the season; in exchange, each threshold rests on 630 values instead of 150.</li>
       </ul>
       <h3>References</h3>
       <ol class="refs">
@@ -226,7 +226,7 @@
       fr: {
         months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
         pixel: "Point de grille", nearest: "le plus proche de", runOf: "run du", step: "échéance", valid: "valide le",
-        windowA: "Fenêtre ERA5", windowB: (day, d, a, b, h, n) => `jour calendaire ${day} (${d}) ± 2 jours, soit du ${a} au ${b}, à ${h} UTC, sur les 30 années 1991–2020 → <b>${n} valeurs</b>.`,
+        windowA: "Fenêtre ERA5", windowB: (day, d, a, b, h, n, hw) => `jour calendaire ${day} (${d}) ± ${hw} jours, soit du ${a} au ${b}, à ${h} UTC, sur les 30 années 1991–2020 → <b>${n} valeurs</b>.`,
         sorted: "Les valeurs triées (°C)", valuesT: "Les valeurs ERA5 et les seuils", tableT: "Les seuils du pixel", sep: " : ", timeT: "Le critère de 48 h", strip: "Chaque trait gris est une des valeurs ERA5 ; les traits colorés sont les seuils, le triangle noir la prévision IFS.",
         head: ["Percentile", "Position dans le tri", "Valeurs ERA5 au-dessus", "Fréquence attendue", "Seuil (fichier)", "Recalculé ici", "Prévision au-dessus ?"],
         median: "médiane, fond de carte", yes: "oui", no: "non",
@@ -241,7 +241,7 @@
       en: {
         months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
         pixel: "Grid point", nearest: "nearest to", runOf: "run of", step: "lead time", valid: "valid",
-        windowA: "ERA5 window", windowB: (day, d, a, b, h, n) => `calendar day ${day} (${d}) ± 2 days, i.e. ${a} to ${b}, at ${h} UTC, over the 30 years 1991–2020 → <b>${n} values</b>.`,
+        windowA: "ERA5 window", windowB: (day, d, a, b, h, n, hw) => `calendar day ${day} (${d}) ± ${hw} days, i.e. ${a} to ${b}, at ${h} UTC, over the 30 years 1991–2020 → <b>${n} values</b>.`,
         sorted: "The sorted values (°C)", valuesT: "ERA5 values and thresholds", tableT: "The grid point's thresholds", sep: ": ", timeT: "The 48-hour criterion", strip: "Each grey tick is one ERA5 value; coloured lines are the thresholds, the black triangle the IFS forecast.",
         head: ["Percentile", "Position in the sort", "ERA5 values above", "Expected frequency", "Threshold (file)", "Recomputed here", "Forecast above?"],
         median: "median, map background", yes: "yes", no: "no",
@@ -281,7 +281,7 @@
       const L = T[lang], v = ex.values, P = [50].concat(ex.p), n = ex.timeline.findIndex((c) => c.step === ex.step), here = ex.timeline[n];
       const run = (lvl) => { let a = n, b = n; while (a > 0 && ex.timeline[a - 1].inst >= lvl) a--; while (b < ex.timeline.length - 1 && ex.timeline[b + 1].inst >= lvl) b++; return b - a + 1; };
       let h = `<p>${L.pixel} ${num(-ex.lat, lang, 1)}°S, ${num(ex.lon, lang, 1)}°E, ${L.nearest} ${ex.site} · T2m · ${L.runOf} ${stamp(man.run.replace(/T(\d\d)Z$/, "T$1:00Z"))}, ${L.step} +${ex.step} h, ${L.valid} ${stamp(ex.valid)}.</p>`;
-      h += `<ol><li><b>${L.windowA}</b>${L.sep}${L.windowB(ex.doy, dayName(ex.doy, lang), mmdd(ex.window[0], lang), mmdd(ex.window[1], lang), String(ex.hour).padStart(2, "0"), v.length)}</li>`;
+      h += `<ol><li><b>${L.windowA}</b>${L.sep}${L.windowB(ex.doy, dayName(ex.doy, lang), mmdd(ex.window[0], lang), mmdd(ex.window[1], lang), String(ex.hour).padStart(2, "0"), v.length, ex.half_window)}</li>`;
       h += `<li><b>${L.valuesT}</b>${strip(v, ex, lang)}<p class="muted small">${L.strip}</p><details><summary>${L.sorted}</summary><p class="small">${v.map((x) => num(x, lang, 2)).join(" · ")}</p></details></li>`;
       h += `<li><b>${L.tableT}</b><table><tr>${L.head.map((x) => `<th>${x}</th>`).join("")}</tr>`;
       P.forEach((q, k) => {

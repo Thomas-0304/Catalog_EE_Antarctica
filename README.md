@@ -39,8 +39,8 @@ Tout tourne dans GitHub Actions : rien à installer en local.
 ## Seuils
 
 Pour chaque point (0,5°, 30–90°S), chaque heure UTC (00, 06, 12, 18) et chaque jour calendaire (365),
-percentiles 50, 90, 95 et 99 des valeurs ERA5 de ce jour ±2 jours (`HALF_WINDOW`) sur 1991–2020,
-soit 150 valeurs par seuil (158 autour du 29 février, rattaché au 28). Le 50e sert au fond de carte
+percentiles de `PERCENTILES` (aujourd'hui 50, 99, 99,5 et 100) des valeurs ERA5 de ce jour ±10 jours
+(`HALF_WINDOW`) sur 1991–2020, soit 630 valeurs par seuil (638 autour du 29 février, rattaché au 28). Le 50e sert au fond de carte
 (écart à la médiane). Le script garde aussi la série ERA5 complète du pixel de Concordia
 (`EXAMPLE`), qui alimente l'exemple en direct de la page Méthode.
 
@@ -87,6 +87,14 @@ lit. Quand le calcul réussit, le workflow des cartes se relance tout seul.
 - Taille : environ 0,5 Mo de cartes par pas de 6 h, soit environ 0,7 Go par an. Un site GitHub Pages
   publié est limité à 1 Go : à surveiller après environ un an.
 
+## Modifier la fenêtre
+
+`HALF_WINDOW` existe dans `era5_thresholds.py` et dans `forecast_maps.py` : les deux doivent
+avoir la même valeur. `forecast_maps.py` s'arrête avec un message clair si ce n'est pas le cas,
+car le fichier de seuils garde la largeur de fenêtre avec laquelle il a été calculé. Changer
+`era5_thresholds.py` relance le calcul des seuils (environ 30 min) ; les cartes, les légendes et
+l'exemple de la page Méthode prennent la nouvelle fenêtre au run suivant.
+
 ## Modifier les percentiles
 
 1. Changer `PERCENTILES` en haut de `era5_thresholds.py`. Garder 4 valeurs : la médiane (50) en
@@ -112,7 +120,9 @@ Liste `SITES` en haut de `forecast_maps.py`. La frise utilise le point de grille
   changent la fréquence des dépassements.
 - Prévision échantillonnée de 0,25° à 0,5° (points communs), ERA5 interpolé à 0,5° par le CDS.
 - T850 masquée là où p_s < 850 hPa.
-- Le 99e percentile sur 150 valeurs repose sur les deux valeurs les plus chaudes : c'est un ordre de grandeur.
+- Le 99e percentile sur 630 valeurs se situe juste sous les 7 valeurs les plus chaudes : c'est un ordre de grandeur.
+- Une fenêtre de 21 jours mélange un peu le cycle saisonnier dans les seuils (Brunner et Voigt 2024),
+  surtout en intersaison.
 - Les épisodes à cheval sur les bords de la fenêtre de prévision sont comptés sur leur partie visible.
 
 Inspiré de https://github.com/nielsdutrievoz/antarctic-ar-detection (N. Dutrievoz).

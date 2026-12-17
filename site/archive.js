@@ -23,7 +23,7 @@ const I18N = {
     legend_label: "Légende", legend_title: "Lecture des cartes", method_more: "Méthode détaillée →",
     legend: [
       "Cliquer sur un événement pour afficher sa carte et son curseur, qui couvre l'événement avec un jour avant et un jour après.",
-      "Couleurs : écart de la température ERA5 à la médiane ERA5 1991–2020 du même point, de la même date (±2 j) et de la même heure UTC.",
+      "Couleurs : écart de la température ERA5 à la médiane ERA5 1991–2020 du même point, de la même date (±{hw} j) et de la même heure UTC.",
       "{swatches} : seuil dépassé pendant au moins 48 h (8 pas de 6 h consécutifs), au sud de 60°S seulement.",
       "Cercle en tirets : 60°S. Cercle bleu : station dont le graphique est affiché sous la carte.",
       "Traits noirs : isobares tous les 4 hPa. Tirets verts : isotherme 0 °C.",
@@ -58,7 +58,7 @@ const I18N = {
     legend_label: "Legend", legend_title: "Reading the maps", method_more: "Detailed method →",
     legend: [
       "Click an event to show its map and slider, which covers the event with one day before and after.",
-      "Colours: departure of ERA5 temperature from the ERA5 1991–2020 median at the same point, date (±2 d) and UTC hour.",
+      "Colours: departure of ERA5 temperature from the ERA5 1991–2020 median at the same point, date (±{hw} d) and UTC hour.",
       "{swatches}: threshold exceeded for at least 48 h (8 consecutive 6-h steps), south of 60°S only.",
       "Dashed circle: 60°S. Blue circle: station whose chart is shown below the map.",
       "Black lines: isobars every 4 hPa. Green dashes: 0 °C isotherm.",
@@ -110,7 +110,7 @@ function swatches() {
 
 function sub(s) {
   const top = percentiles()[((data && data.min_level) || 3) - 1];
-  return s.replace("{p}", pctList()).replace("{pmin}", pct(percentiles()[0])).replace("{top}", pct(top));
+  return s.replace("{p}", pctList()).replace("{pmin}", pct(percentiles()[0])).replace("{top}", pct(top)).replace("{hw}", (data && data.half_window) || 10);
 }
 
 function t(key) {

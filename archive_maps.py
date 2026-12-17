@@ -335,7 +335,7 @@ def frame_name(t):
 
 
 def fingerprint(*arrays):
-    h = hashlib.md5()
+    h = hashlib.md5(json.dumps([CREDIT, fm.TEXT], ensure_ascii=False).encode())
     for a in arrays:
         h.update(np.ascontiguousarray(a).tobytes())
     return h.hexdigest()
@@ -396,7 +396,7 @@ def final_until(status):
 def write_json(events, times, status, percentiles, geometry):
     out = {"generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "dataset": "ERA5",
            "first": f"{START.isoformat()}T00:00Z", "last": iso(times[-1]), "final_until": final_until(status),
-           "percentiles": percentiles, "min_hours": fm.MIN_HOURS, "min_level": MIN_LEVEL, "lat_limit": LAT_LIMIT, "layers": fm.LAYERS,
+           "percentiles": percentiles, "min_hours": fm.MIN_HOURS, "half_window": fm.HALF_WINDOW, "min_level": MIN_LEVEL, "lat_limit": LAT_LIMIT, "layers": fm.LAYERS,
            **geometry, "events": events}
     (SITE_DIR / "archive.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
 
